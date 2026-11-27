@@ -19,11 +19,11 @@ class Settings(BaseSettings):
     RAG_UNLIMITED_ADMIN_EMAILS: str = "mdfarial100@gmail.com"
     CORS_ALLOWED_ORIGINS: str = (
         "http://127.0.0.1:5500,http://localhost:5500,"
-        "https://ai-engineering-lab01.vercel.app"
+        "https://ai-engineering-lab01.vercel.app,"
+        "https://ai-engineering-lab01-7jztieg1l-mohammad-farials-projects.vercel.app"
     )
     CORS_ALLOWED_ORIGIN_REGEX: str = (
-        r"^https://ai-engineering-lab01-[a-z0-9-]+-"
-        r"mohammad-farials-projects\.vercel\.app$"
+        r"^https://ai-engineering-lab01-[a-z0-9-]+(?:-mohammad-farials-projects)?\.vercel\.app$"
     )
 
     # Groq

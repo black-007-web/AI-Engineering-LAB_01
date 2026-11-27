@@ -45,7 +45,7 @@ begin
         reset_at := ((v_usage_date + 1)::timestamp at time zone 'utc');
         return next;
         return;
-    end;
+    end if;
 
     insert into public.rag_usage (
         user_id,
@@ -67,11 +67,11 @@ begin
     returning public.rag_usage.message_count into v_used;
 
     if v_used is null then
-        select public.rag_usage.message_count
+        select coalesce(r.message_count, v_limit)
         into v_used
-        from public.rag_usage
-        where public.rag_usage.user_id = v_user_id
-          and public.rag_usage.usage_date = v_usage_date;
+        from public.rag_usage r
+        where r.user_id = v_user_id
+          and r.usage_date = v_usage_date;
     end if;
 
     allowed := v_used <= v_limit;
@@ -130,11 +130,11 @@ declare
     v_used integer := 0;
 begin
     if v_user_id is not null then
-        select coalesce(public.rag_usage.message_count, 0)
+        select coalesce(max(r.message_count), 0)
         into v_used
-        from public.rag_usage
-        where public.rag_usage.user_id = v_user_id
-          and public.rag_usage.usage_date = v_usage_date;
+        from public.rag_usage r
+        where r.user_id = v_user_id
+          and r.usage_date = v_usage_date;
     end if;
 
     allowed := v_used < v_limit;
