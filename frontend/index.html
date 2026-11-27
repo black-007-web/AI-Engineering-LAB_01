@@ -1,25 +1,88 @@
-
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Engineering Lab</title>
-    <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<script>document.documentElement.classList.add("js");try{for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){location.replace("dashboard.html");break}}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K7X.AI: ask your documents, check the answers</title>
+<meta name="description" content="K7X.AI is a document-grounded AI assistant with cited answers. Designed and developed by Mohammad Farial Bin Shah, East Delta University, Chattogram, Bangladesh.">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/landing.css">
+<script src="js/nav.js" defer></script><script type="module" src="js/landing.js"></script>
 </head>
 <body>
-
-    <main class="container">
-        <h1>AI Engineering Lab</h1>
-        <p>Building intelligent systems, one pipeline at a time.</p>
-
-        <section class="status-card">
-            <h2>Backend Connection</h2>
-            <p id="status">Checking connection...</p>
-            <button id="checkButton">Check API</button>
-        </section>
-    </main>
-
-    <script type="module" src="js/app.js"></script>
+<header class="lnav" id="nav"><div class="wrap">
+  <a class="logo" href="#top"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span>K7X.AI</a>
+  <nav class="links" aria-label="Sections"><a href="#how">How it works</a><a href="#why">Why trust it</a><a href="#notes">Field notes</a><a href="#faq">FAQ</a></nav>
+  <div class="acts"><a class="lb g" href="login.html?auth=signin">Sign in</a><a class="lb" href="login.html?auth=signup">Get started</a></div>
+</div></header>
+<main>
+<section class="lhero" id="top" style="padding-top:130px"><canvas class="net" id="net"></canvas>
+  <div class="wrap">
+    <span class="eyebrow rv"><span class="dot" data-health="down"></span><span data-health-text>Checking backend…</span></span>
+    <h1><span class="w" style="--i:0">Ask</span> <span class="w" style="--i:1">your</span> <span class="w" style="--i:2">documents.</span> <span class="w" style="--i:3">Check</span> <span class="w" style="--i:4">the</span> <span class="w" style="--i:5">answers.</span> </h1>
+    <p class="rv" style="--d:1.2s">K7X.AI is a document-grounded AI assistant. Upload a file, ask in plain language, and get answers with the sources behind them.</p>
+    <div class="btns rv" style="--d:1.4s"><a class="lb" href="login.html?auth=signup">Create account</a><a class="lb g" href="#how">See how it works</a></div>
+    <div class="scrollhint rv" style="--d:1.7s"><span>Scroll down</span><i></i></div>
+  </div></section>
+<div class="tick" aria-hidden="true"><div><span>Grounded answers</span><span>Source citations</span><span>Document search</span><span>Usage analytics</span><span>Evaluation reports</span><span>Secure sign-in</span><span>K7X.AI</span><span>Grounded answers</span><span>Source citations</span><span>Document search</span><span>Usage analytics</span><span>Evaluation reports</span><span>Secure sign-in</span><span>K7X.AI</span></div></div>
+<section><div class="wrap">
+  <div class="stats">
+    <div class="c rv sp"><b data-to="6">0</b><span>stages from file to cited answer</span></div>
+    <div class="c rv sp" style="--d:.08s"><b data-to="20">0</b><span>passages retrieved per question, at most</span></div>
+    <div class="c rv sp" style="--d:.16s"><b data-to="3">0</b><span>ways to work: chat, ask, summarize</span></div>
+    <div class="c rv sp" style="--d:.24s"><b data-to="0">0</b><span>secret keys in your browser</span></div>
+  </div></div></section>
+<section id="how"><div class="wrap">
+  <span class="eyebrow rv">The RAG system</span>
+  <h2 class="t rv">From a file to a cited answer</h2>
+  <p class="lead rv">RAG means retrieval-augmented generation. Instead of answering from memory, the model first searches your documents and writes from what it finds.</p>
+  <div class="pipe"><div class="c step rv sp" style="--i:0;--d:0.00s"><em>01</em><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></div><h3>Upload</h3><p>Add a file; the backend returns a document ID.</p></div><div class="c step rv sp" style="--i:1;--d:0.07s"><em>02</em><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18M18 3v18M6 8h12M6 16h12"/></svg></div><h3>Chunk</h3><p>Text is split into passages small enough to search.</p></div><div class="c step rv sp" style="--i:2;--d:0.14s"><em>03</em><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="9" cy="18" r="2"/><path d="M8 7l8 1M7 8l2 8M11 17l6-8"/></svg></div><h3>Embed</h3><p>Each passage becomes a vector that captures meaning.</p></div><div class="c step rv sp" style="--i:3;--d:0.21s"><em>04</em><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div><h3>Retrieve</h3><p>Your question pulls back the closest 1–20 passages.</p></div><div class="c step rv sp" style="--i:4;--d:0.28s"><em>05</em><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></div><h3>Generate</h3><p>The model writes from those passages, not from memory.</p></div><div class="c step rv sp" style="--i:5;--d:0.35s"><em>06</em><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 10h6M9 14h4"/></svg></div><h3>Cite</h3><p>Sources are returned with the answer so you can check.</p></div></div>
+  <div class="duo">
+    <div class="c rv sp"><span class="tag">Retrieval, visualised</span><h3 style="margin-top:10px">Closest passages win</h3><p>Every passage gets a similarity score for your question. The top few go to the model.</p>
+      <div class="bars"><div><span>Passage 1</span><u><i style="--w:92%;--k:0"></i></u><span>0.92</span></div><div><span>Passage 2</span><u><i style="--w:84%;--k:1"></i></u><span>0.84</span></div><div><span>Passage 3</span><u><i style="--w:71%;--k:2"></i></u><span>0.71</span></div><div><span>Passage 4</span><u><i style="--w:49%;--k:3"></i></u><span>0.49</span></div><div><span>Passage 5</span><u><i style="--w:30%;--k:4"></i></u><span>0.30</span></div></div>
+      <p style="margin-top:16px;font-size:.78rem">Illustrative scores. You choose how many passages to retrieve, from 1 to 20.</p></div>
+    <div class="c rv sp" style="--d:.1s"><span class="tag">Answer preview (example)</span><div class="q">What is the notice period in the contract?</div>
+      <p class="ans" style="color:#fff">The contract requires 30 days’ written notice before termination, and either party may give it.</p>
+      <span class="cite"><b>[1]</b> Contract.pdf p.4</span><span class="cite"><b>[2]</b> Contract.pdf p.9</span>
+      <p style="margin-top:16px;font-size:.78rem">Example only. Real answers show the sources your backend returns.</p></div>
+  </div></div></section>
+<section id="why"><div class="wrap">
+  <span class="eyebrow rv">Important things</span>
+  <h2 class="t rv">Built to be checked, not just believed</h2>
+  <p class="lead rv">Six design decisions that make the assistant easier to trust and safer to run.</p>
+  <div class="grid3"><div class="c rv sp" style="--d:0.00s"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Grounded answers</h3><p>Replies are built from retrieved passages of your documents, so they stay close to what the files actually say.</p></div><div class="c rv sp" style="--d:0.08s"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 10h6M9 14h4"/></svg></div><h3>Source citations</h3><p>When the backend returns sources, each one appears beside the answer so you can open the trail and check it.</p></div><div class="c rv sp" style="--d:0.16s"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18zM12 10v4M12 17v.5"/></svg></div><h3>Honest uncertainty</h3><p>If the evidence is thin, K7X.AI says it is not fully certain instead of sounding confident anyway.</p></div><div class="c rv sp" style="--d:0.00s"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg></div><h3>Session analytics</h3><p>Latency, success rate and token use for your own session, measured in your browser and never presented as server statistics.</p></div><div class="c rv sp" style="--d:0.08s"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></div><h3>Developer mode</h3><p>Switch on diagnostics to inspect retrieval, context and citation evidence for any answer.</p></div><div class="c rv sp" style="--d:0.16s"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l3 3"/></svg></div><h3>Secrets stay server-side</h3><p>The browser only holds a publishable key. Model and service keys never leave the backend.</p></div></div></div></section>
+<section id="notes"><div class="wrap">
+  <span class="eyebrow rv">Field notes · Issue 01</span>
+  <h2 class="t rv">Short reads on how the system thinks</h2>
+  <p class="lead rv">A small newsletter-style series for anyone who uses AI to read documents.</p>
+  <div class="notes">
+    <article class="c big rv sp"><div><span class="tag">Explainer</span><h3>What is RAG, in plain words?</h3><p>A language model answers from what it learned in training. A RAG system adds a step before it: search your own files, hand the best passages to the model, and ask it to answer from them. The result is fewer invented facts and an answer you can trace back to a page.</p></div><div class="meta"><span>Issue 01</span><span>4 min read</span></div></article>
+    <article class="c rv sp" style="--d:.1s"><span class="tag">Trust</span><h3>Why citations beat confidence</h3><p>A fluent answer is not evidence. A source you can open is. Always prefer the reply that shows its work.</p><div class="meta"><span>Issue 01</span><span>3 min read</span></div></article>
+    <article class="c rv sp" style="--d:.2s"><span class="tag">Safety</span><h3>When “I’m not sure” is the right answer</h3><p>Thin evidence should produce caution, not polish. Learn what an abstaining answer looks like and why it helps.</p><div class="meta"><span>Issue 01</span><span>3 min read</span></div></article>
+  </div></div></section>
+<section id="faq"><div class="wrap">
+  <span class="eyebrow rv">FAQ</span><h2 class="t rv">Questions, answered</h2><div class="faq"><details class="rv" style="--d:0.00s"><summary>What is K7X.AI?</summary><p>A document-grounded AI assistant. You upload files, ask questions in plain language, and get answers with the passages and sources behind them whenever the backend returns them.</p></details><details class="rv" style="--d:0.05s"><summary>Is every answer correct?</summary><p>No AI answer is guaranteed. That is why K7X.AI shows its sources and flags low-confidence answers. Treat it as a fast first read, then verify anything important.</p></details><details class="rv" style="--d:0.10s"><summary>What happens to my documents?</summary><p>Uploaded files are sent to the K7X backend for processing. The document list and analytics you see in the browser are session-only and clear when you refresh.</p></details><details class="rv" style="--d:0.15s"><summary>Do I need an account?</summary><p>Yes. There is one sign-in for the whole site. Create an account, confirm your email if asked, then sign in to reach the dashboard and the assistant.</p></details><details class="rv" style="--d:0.20s"><summary>Who built it?</summary><p>K7X.AI was designed and developed by Mohammad Farial Bin Shah at East Delta University, Chattogram, Bangladesh.</p></details></div>
+  <div class="cta rv"><span class="eyebrow">Free to try</span><h2>Ready to ask your documents?</h2><div class="btns"><a class="lb" href="login.html?auth=signup">Create account</a><a class="lb g" href="login.html?auth=signin">Sign in</a></div></div></div></section>
+</main>
+<footer id="contact"><div class="wrap">
+  <div class="fgrid">
+    <div class="fbrand"><a class="logo" href="#top"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></span>K7X.AI</a><p>A document-grounded AI assistant that shows the sources behind its answers.</p><span class="pill"><span class="dot" data-health="down"></span><span data-health-text>Checking backend…</span></span>
+      <div class="soc" aria-label="Social media"><a href="https://github.com/" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM7.119 20.452H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0z"/></svg></a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073c0 6.026 4.388 11.02 10.125 11.927v-8.437H7.078v-3.49h3.047V9.413c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.264h3.328l-.532 3.49h-2.796V24C19.612 23.093 24 18.099 24 12.073z"/></svg></a><a href="https://x.com/" target="_blank" rel="noopener noreferrer" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a></div></div>
+    <div><h4>Product</h4><ul><li><a href="login.html?auth=signin">Sign in</a></li><li><a href="login.html?auth=signup">Create account</a></li><li><a href="#how">How it works</a></li><li><a href="#why">Why trust it</a></li></ul></div>
+    <div><h4>Resources</h4><ul><li><a href="#notes">Field notes</a></li><li><a href="#faq">FAQ</a></li><li><a href="legal.html#ai">AI disclaimer</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="legal.html#privacy">Privacy policy</a></li><li><a href="legal.html#terms">Terms of service</a></li><li><a href="legal.html#cookies">Cookie policy</a></li><li><a href="legal.html#copyright">Copyright &amp; takedown</a></li></ul></div>
+  </div>
+  <div class="idc rv"><div class="ring" aria-hidden="true">MF</div>
+    <div><span class="kk">Creator identity</span>
+      <svg class="sig" viewBox="0 0 900 110" role="img" aria-label="Mohammad Farial Bin Shah"><text x="2" y="86" textLength="880" lengthAdjust="spacingAndGlyphs">Mohammad Farial Bin Shah</text></svg>
+      <div class="facts"><span><b>Role</b> · Designer &amp; developer of K7X.AI</span><span><b>Studies</b> · CSE, East Delta University</span><span><b>Base</b> · Chattogram, Bangladesh</span><span><b>Build</b> · 2026</span></div><div class="bc" aria-hidden="true"></div></div></div>
+  <div class="fbot"><span>© <span id="yr">2026</span> K7X.AI. All rights reserved. Designed &amp; developed by Mohammad Farial Bin Shah.</span>
+    <nav aria-label="Legal"><a href="legal.html#privacy">Privacy</a><a href="legal.html#terms">Terms</a><a href="legal.html#cookies">Cookies</a><a href="legal.html#copyright">Copyright</a></nav></div>
+</div></footer>
+<button class="totop" id="totop" aria-label="Back to top">&uarr;</button>
 </body>
 </html>

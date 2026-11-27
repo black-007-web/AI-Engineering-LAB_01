@@ -75,3 +75,57 @@ async def delete_document_record(
             params={"id": f"eq.{document_id}"},
         )
         response.raise_for_status()
+
+
+async def consume_rag_message(
+    access_token: str,
+    daily_limit: int,
+) -> dict:
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/consume_rag_message",
+            headers={
+                **get_user_headers(access_token),
+                "Content-Type": "application/json",
+            },
+            json={"p_limit": daily_limit},
+        )
+        response.raise_for_status()
+        records = response.json()
+
+        if not records:
+            raise RuntimeError("RAG quota could not be checked.")
+
+        return records[0]
+
+
+async def release_rag_message(access_token: str) -> None:
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/release_rag_message",
+            headers={
+                **get_user_headers(access_token),
+                "Content-Type": "application/json",
+            },
+            json={},
+        )
+        response.raise_for_status()
+
+
+async def get_rag_usage(access_token: str, daily_limit: int) -> dict:
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/get_rag_usage",
+            headers={
+                **get_user_headers(access_token),
+                "Content-Type": "application/json",
+            },
+            json={"p_limit": daily_limit},
+        )
+        response.raise_for_status()
+        records = response.json()
+
+        if not records:
+            raise RuntimeError("RAG usage could not be retrieved.")
+
+        return records[0]

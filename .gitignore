@@ -1,5 +1,40 @@
-﻿.venv/
+# Python environments and caches
+.venv/
+venv/
+env/
 __pycache__/
-*.pyc
-.env
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs and runtime files
+*.log
+*.pid
+.coverage
+htmlcov/
+
+# Python build artifacts
+build/
+dist/
+*.egg-info/
+
+# Secret and environment backup files
+*.env.backup
+*.env.local
+*.pem
+*.key

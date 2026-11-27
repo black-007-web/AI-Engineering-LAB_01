@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · K7X.AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("rind-theme")||"dark";document.documentElement.classList.add(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light")}catch(e){}</script>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark light">
+<script>addEventListener("DOMContentLoaded",function(){requestAnimationFrame(function(){requestAnimationFrame(function(){document.documentElement.classList.add("ready")})})})</script>
+<meta name="description" content="K7X.AI: an AI assistant developed by Mohammad Farial Bin Shah, East Delta University, Chattogram, Bangladesh.">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/k7x.css">
+<script type="module" src="js/login.js"></script>
+<script type="module" src="js/k7x-fx.js"></script>
+<script src="js/nav.js" defer></script>
+</head>
+<body data-screen="auth">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+</defs></svg>
+<div id="cfg-banner" class="banner" hidden>Sign-in is off until you set your Supabase URL and publishable key in <code>js/config.js</code>.</div>
+<div id="auth" class="screen">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <div class="glass">
+    <div class="k7-mark"><span class="orb sm" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg></span><b>K7X.AI</b></div>
+    <a class="link" id="auth-home" href="index.html">&larr; Home</a>
+    <h1 id="auth-title">Welcome back</h1>
+    <div class="tabs" role="group" aria-label="Account mode">
+      <button type="button" data-mode="signin" aria-selected="true">Sign in</button>
+      <button type="button" data-mode="signup" aria-selected="false">Create account</button>
+    </div>
+    <form id="auth-form">
+      <label for="auth-email">Email</label>
+      <input id="auth-email" name="email" type="email" autocomplete="email" required>
+      <label for="auth-pass">Password</label>
+      <input id="auth-pass" name="password" type="password" minlength="6" autocomplete="current-password" required>
+      <button id="auth-submit" class="btn" type="submit">Sign in</button>
+    </form>
+    <p id="auth-msg" class="msg" hidden></p>
+    <button type="button" class="dev dev-mini" data-dev aria-label="About the developer"><span class="dev-mono" aria-hidden="true"><i>MF</i></span><span class="dev-txt"><small>Designed &amp; developed by</small><b>Mohammad Farial Bin Shah</b><em>East Delta University · Chattogram, Bangladesh</em></span></button>
+  </div>
+</div>
+<dialog id="dev-dialog" class="dev-dialog" aria-labelledby="dev-name">
+  <form method="dialog"><button class="icon-btn dev-x" aria-label="Close">&times;</button></form>
+  <div class="dev-full">
+    <span class="dev-ring" aria-hidden="true"><i>MF</i></span>
+    <p class="dev-k" style="--s:0">Designed &amp; developed by</p>
+    <h2 id="dev-name" class="dev-n"><span style="--s:1">Mohammad</span> <span style="--s:2">Farial</span> <span style="--s:3">Bin</span> <span style="--s:4">Shah</span></h2>
+    <p class="dev-r" style="--s:5">Creator of K7X.AI</p>
+    <hr class="dev-line" style="--s:6">
+    <ul class="dev-meta">
+      <li style="--s:7"><b>Studies</b>BSc in Computer Science &amp; Engineering</li>
+      <li style="--s:8"><b>University</b>East Delta University</li>
+      <li style="--s:9"><b>Location</b>Chattogram, Bangladesh</li>
+    </ul>
+    <p class="dev-f" style="--s:10">K7X.AI &middot; Built with care</p>
+  </div>
+</dialog>
+</body>
+</html>

@@ -64,3 +64,14 @@ beautifulsoup4
 pillow
 pytesseract
 defusedxml
+
+pymupdf
+python-docx
+python-pptx
+openpyxl
+beautifulsoup4
+pillow
+pytesseract
+defusedxml
+
+groq

@@ -1,0 +1,157 @@
+
+/* ==========================================
+   K7X MODULAR ANSWER UI
+   Scoped to AI-generated answer content
+========================================== */
+
+.ans.md {
+  min-width: 0;
+  width: 100%;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Headings */
+
+.ans.md h1,
+.ans.md h2,
+.ans.md h3,
+.ans.md h4 {
+  margin: 1.3rem 0 0.65rem;
+  line-height: 1.35;
+  font-weight: 650;
+  color: inherit;
+}
+
+.ans.md h1 {
+  font-size: 1.5rem;
+}
+
+.ans.md h2 {
+  font-size: 1.3rem;
+}
+
+.ans.md h3 {
+  font-size: 1.12rem;
+}
+
+.ans.md h4 {
+  font-size: 1rem;
+}
+
+/* Paragraphs */
+
+.ans.md p {
+  margin: 0 0 0.9rem;
+}
+
+.ans.md p:last-child {
+  margin-bottom: 0;
+}
+
+/* Lists */
+
+.ans.md ul,
+.ans.md ol {
+  margin: 0.6rem 0 1rem;
+  padding-left: 1.6rem;
+}
+
+.ans.md li {
+  margin-bottom: 0.4rem;
+  padding-left: 0.2rem;
+}
+
+/* Tables */
+
+.ans.md table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 1rem 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.ans.md th,
+.ans.md td {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border-color, #88888844);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ans.md th {
+  font-weight: 650;
+  background: var(--surface-secondary, #88888818);
+}
+
+/* Code blocks */
+
+.ans.md pre {
+  max-width: 100%;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 10px;
+  overflow-x: auto;
+  background: var(--code-background, #171923);
+  color: var(--code-color, #eeeeee);
+  white-space: pre;
+}
+
+.ans.md pre code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.88rem;
+  white-space: pre;
+}
+
+.ans.md :not(pre) > code {
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  background: var(--surface-secondary, #88888822);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.9em;
+}
+
+/* Blockquotes */
+
+.ans.md blockquote {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  border-left: 3px solid var(--accent-color, #7187ff);
+  background: var(--surface-secondary, #88888812);
+}
+
+.ans.md blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Horizontal rule */
+
+.ans.md hr {
+  margin: 1.2rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-color, #88888844);
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .ans.md h1 {
+    font-size: 1.3rem;
+  }
+
+  .ans.md h2 {
+    font-size: 1.15rem;
+  }
+
+  .ans.md table {
+    font-size: 0.85rem;
+  }
+
+  .ans.md pre {
+    padding: 0.8rem;
+  }
+}

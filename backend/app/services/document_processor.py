@@ -1,4 +1,6 @@
 
+from typing import Any
+
 import httpx
 
 from app.core.config import settings
@@ -8,14 +10,48 @@ from app.services.chunking import chunk_document
 
 
 BUCKET = "knowledge-documents"
+
 EMBEDDING_DIMENSIONS = 768
+EMBEDDING_BATCH_SIZE = 16
 
 
-def get_headers(access_token: str) -> dict:
+def get_headers(access_token: str) -> dict[str, str]:
     return {
         "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
         "Authorization": f"Bearer {access_token}",
     }
+
+
+async def generate_embeddings(
+    texts: list[str],
+) -> list[list[float]]:
+
+    provider = get_embedding_provider("groq")
+    all_embeddings = []
+
+    for start in range(0, len(texts), EMBEDDING_BATCH_SIZE):
+        batch = texts[
+            start:start + EMBEDDING_BATCH_SIZE
+        ]
+
+        embeddings = await provider.embed(batch)
+
+        if len(embeddings) != len(batch):
+            raise RuntimeError(
+                "Embedding count does not match batch size."
+            )
+
+        for embedding in embeddings:
+            if len(embedding) != EMBEDDING_DIMENSIONS:
+                raise RuntimeError(
+                    "Unexpected embedding dimensions. "
+                    f"Expected {EMBEDDING_DIMENSIONS}, "
+                    f"received {len(embedding)}."
+                )
+
+        all_embeddings.extend(embeddings)
+
+    return all_embeddings
 
 
 async def process_document(
@@ -25,98 +61,86 @@ async def process_document(
     storage_path: str,
     filename: str,
 ) -> int:
+
     headers = get_headers(access_token)
 
     async with httpx.AsyncClient(timeout=120.0) as client:
 
-        # 1. Download the uploaded file from private Supabase Storage.
         storage_url = (
             f"{settings.SUPABASE_URL}/storage/v1/object/"
             f"{BUCKET}/{storage_path}"
         )
 
-        response = await client.get(storage_url, headers=headers)
+        response = await client.get(
+            storage_url,
+            headers=headers,
+        )
         response.raise_for_status()
 
         file_content = response.content
 
-        # 2. Extract text from the document.
-        pages = extract_document(filename, file_content)
+        pages = extract_document(
+            filename,
+            file_content,
+        )
 
         if not pages:
-            raise ValueError("No extractable text found in this document.")
+            raise ValueError(
+                "No extractable content found in this document."
+            )
 
-        # 3. Split extracted text into chunks.
         chunks = chunk_document(pages)
 
         if not chunks:
-            raise ValueError("Document did not produce any text chunks.")
+            raise ValueError(
+                "Document did not produce any text chunks."
+            )
 
-        # 4. Generate embeddings using Ollama.
-        embedding_provider = get_embedding_provider("ollama")
+        for chunk in chunks:
+            metadata: dict[str, Any] = chunk["metadata"]
 
-        texts = [chunk["content"] for chunk in chunks]
-        embeddings = await embedding_provider.embed(texts)
+            metadata["source_filename"] = filename
+            metadata["document_id"] = document_id
+
+        texts = [
+            chunk["content"]
+            for chunk in chunks
+        ]
+
+        embeddings = await generate_embeddings(texts)
 
         if len(embeddings) != len(chunks):
-            raise RuntimeError("Embedding count does not match chunk count.")
+            raise RuntimeError(
+                "Final embedding count does not match chunk count."
+            )
 
-        # 5. Validate embedding dimensions.
-        for embedding in embeddings:
-            if len(embedding) != EMBEDDING_DIMENSIONS:
-                raise RuntimeError("Unexpected embedding dimensions.")
-
-        # 6. Remove existing chunks if this document is being reprocessed.
-        delete_url = (
-            f"{settings.SUPABASE_URL}/rest/v1/document_chunks"
-        )
-
-        delete_response = await client.delete(
-            delete_url,
-            headers=headers,
-            params={"document_id": f"eq.{document_id}"},
-        )
-        delete_response.raise_for_status()
-
-        # 7. Prepare chunk records for Supabase.
         records = []
 
         for chunk, embedding in zip(chunks, embeddings):
             records.append({
-                "document_id": document_id,
-                "owner_id": owner_id,
                 "chunk_index": chunk["chunk_index"],
                 "content": chunk["content"],
                 "embedding": embedding,
                 "metadata": chunk["metadata"],
             })
 
-        # 8. Insert all chunks into the database.
-        insert_response = await client.post(
-            delete_url,
-            headers={
-                **headers,
-                "Content-Type": "application/json",
-                "Prefer": "return=minimal",
-            },
-            json=records,
+        rpc_url = (
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/"
+            "replace_document_chunks"
         )
-        insert_response.raise_for_status()
 
-        # 9. Mark the document as ready.
-        update_response = await client.patch(
-            f"{settings.SUPABASE_URL}/rest/v1/documents",
+        rpc_response = await client.post(
+            rpc_url,
             headers={
                 **headers,
                 "Content-Type": "application/json",
             },
-            params={"id": f"eq.{document_id}"},
             json={
-                "status": "ready",
-                "chunk_count": len(chunks),
-                "error_message": None,
+                "p_document_id": document_id,
+                "p_chunks": records,
             },
         )
-        update_response.raise_for_status()
+
+        rpc_response.raise_for_status()
 
     return len(chunks)

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K7X.AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("rind-theme")||"dark";document.documentElement.classList.add(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light")}catch(e){}</script>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark light">
+<script>addEventListener("DOMContentLoaded",function(){requestAnimationFrame(function(){requestAnimationFrame(function(){document.documentElement.classList.add("ready")})})})</script>
+<meta name="description" content="K7X.AI: an AI assistant developed by Mohammad Farial Bin Shah, East Delta University, Chattogram, Bangladesh.">
+<script>try{var s=!1;for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){s=!0;break}if(!s)location.replace("login.html?auth=signin&next="+encodeURIComponent("k7x.html"+location.hash))}catch(e){}</script>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/k7x.css">
+<link rel="stylesheet" href="css/ansQuality.css">
+<script type="module" src="js/k7x.js"></script>
+<script type="module" src="js/k7x-fx.js"></script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm">
+<script src="js/nav.js" defer></script>
+</head>
+<body data-screen="app">
+<script>try{var s=!1;for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){s=!0;break}document.body.dataset.screen=s?"app":"auth"}catch(e){}</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h7"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+<symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM7 11l4-8a2.5 2.5 0 0 1 2.5 3L13 9h5.5a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M17 13V4h3a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1zM17 13l-4 8a2.5 2.5 0 0 1-2.5-3L11 15H5.5a2 2 0 0 1-2-2.3l1.2-7a2 2 0 0 1 2-1.7H17"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.5 7.5A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4-.9M9.9 10a3 3 0 0 0 4.1 4.1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<div id="cfg-banner" class="banner" hidden>Sign-in is off until you set your Supabase URL and publishable key in <code>js/config.js</code>.</div>
+
+<!-- APP -->
+<div id="app" class="screen">
+  <div id="scrim" class="scrim" hidden></div>
+  <aside class="side" id="side" aria-label="Sidebar">
+    <div class="side-head">
+      <div class="logo"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="lg" cx="100" cy="100" r="120" gradientUnits="userSpaceOnUse"><stop stop-color="var(--primary)"/><stop offset="1" stop-color="color-mix(in oklab, var(--primary) 70%, white)"/></radialGradient></defs><path fill="url(#lg)" d="M0 0A100 100 0 0 0 100 100V0Z"/><path fill="url(#lg)" d="M100 100H200V0A100 100 0 0 1 100 100Z"/></svg><span>K7X.AI</span></div>
+      <span class="env-badge">Assistant</span>
+    </div>
+    <nav class="side-nav" aria-label="Main">
+      <div><p class="nav-label">Assistant</p><a href="#/chat" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span></a></div>
+      <div data-team><p class="nav-label">Analytics</p>
+        <a href="#/dashboard" data-view="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Dashboard</span></a>
+        <a href="#/usage" data-view="usage"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span>Usage</span></a>
+        <a href="#/report" data-view="report"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Report</span></a></div>
+      <div><p class="nav-label">Navigate</p><a href="dashboard.html" id="rind-link"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>Back</span></a></div>
+    </nav>
+    <div class="side-foot">
+        <button id="signout" class="nav-btn logout" type="button"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg><span>Logout</span></button>
+      <div class="userbtn"><span class="avatar" id="avatar" aria-hidden="true">?</span><span id="who" class="who"></span></div>
+    </div>
+  </aside>
+
+  <div class="shell"><div class="panel">
+    <header class="top">
+      <div class="top-l">
+        <a class="btn ghost sm back-btn" id="back-top" href="dashboard.html"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg>Back</a>
+        <button id="menu-btn" class="icon-btn menu-btn" type="button" aria-label="Open navigation" aria-controls="side" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <p class="crumbs"><span>K7X.AI</span><i class="sep">|</i><span id="crumb-group">Assistant</span><i class="sep">|</i><b id="crumb-page">Chat</b></p>
+      </div>
+      <div class="top-r">
+        <p class="chip model-chip" id="model-chip" hidden><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span id="model-text"></span></p>
+        <p class="chip"><span class="dot" data-health="down"></span><span data-health-text>Checking backend…</span></p>
+        <button id="signout-top" class="btn ghost sm top-signout" type="button">Sign out</button>
+        <div class="theme" id="theme">
+          <button id="theme-btn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="menu" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg></button>
+          <div id="theme-menu" class="menu" role="menu" aria-label="Theme" hidden>
+            <button role="menuitemradio" data-theme="light" type="button"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>Light</button>
+            <button role="menuitemradio" data-theme="dark" type="button"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>Dark</button>
+            <button role="menuitemradio" data-theme="system" type="button"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg>System</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="view chat-page" id="view-chat">
+        <div class="page-head between">
+          <div><h2 tabindex="-1">K7X.AI</h2><p class="sub">Your helping hand. Ask a question and get an answer from our knowledge base.</p></div>
+          <button id="chat-new" class="btn ghost sm" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
+        </div>
+        <div class="thread">
+          <div id="chat-empty" class="hero-empty">
+            <span class="orb" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
+            <h3>How can I help you today?</h3>
+            <p class="sub">Press Enter to send, Shift+Enter for a new line.</p>
+            <div class="suggests">
+              <button type="button" data-suggest="What can you help me with?">What can you help me with?</button>
+              <button type="button" data-suggest="How do I get support?">How do I get support?</button>
+              <button type="button" data-suggest="Tell me about your services.">Tell me about your services</button>
+            </div>
+          </div>
+          <ol id="chat-log" aria-live="polite" aria-label="Conversation"></ol>
+        </div>
+        <p id="chat-msg" class="msg" hidden></p>
+        <form id="chat-form" class="composer">
+          <button id="chat-jump" class="jump" type="button" hidden>&darr; New messages</button>
+          <label class="sr" for="chat-input">Your message</label>
+          <textarea id="chat-input" rows="1" placeholder="Ask K7X.AI anything" required></textarea>
+          <div class="composer-actions">
+            <button id="chat-send" class="btn send" type="submit" aria-label="Send"><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg><span class="sr">Send</span></button>
+          </div>
+        </form>
+        <p class="disclaimer">K7X.AI can make mistakes. Please check important information.</p>
+        <button type="button" class="dev dev-mini" data-dev aria-label="About the developer"><span class="dev-mono" aria-hidden="true"><i>MF</i></span><span class="dev-txt"><small>Designed &amp; developed by</small><b>Mohammad Farial Bin Shah</b><em>East Delta University · Chattogram, Bangladesh</em></span></button>
+      </section>
+
+      <section class="view wide-view" id="view-dashboard" hidden>
+        <div class="page-head"><h2 tabindex="-1">Dashboard</h2><p class="sub">Evaluate K7X answers and debug the session. Every value is measured in this browser tab from the backend’s responses, and nothing here calls the backend.</p></div>
+        <div class="stackv" id="dash-body"></div>
+      </section>
+      <section class="view wide-view" id="view-usage" hidden>
+        <div class="page-head"><h2 tabindex="-1">Usage</h2><p class="sub">Model, token and latency usage for this session.</p></div>
+        <div class="stackv" id="usage-body"></div>
+      </section>
+      <section class="view wide-view" id="view-report" hidden>
+        <div class="page-head"><h2 tabindex="-1">Report</h2><p class="sub">Export this session’s analytics as structured JSON.</p></div>
+        <div class="stackv" id="report-body"></div>
+      </section>
+    </main>
+  </div></div>
+</div>
+
+<dialog id="dev-dialog" class="dev-dialog" aria-labelledby="dev-name">
+  <form method="dialog"><button class="icon-btn dev-x" aria-label="Close">&times;</button></form>
+  <div class="dev-full">
+    <span class="dev-ring" aria-hidden="true"><i>MF</i></span>
+    <p class="dev-k" style="--s:0">Designed &amp; developed by</p>
+    <h2 id="dev-name" class="dev-n"><span style="--s:1">Mohammad</span> <span style="--s:2">Farial</span> <span style="--s:3">Bin</span> <span style="--s:4">Shah</span></h2>
+    <p class="dev-r" style="--s:5">Creator of K7X.AI</p>
+    <hr class="dev-line" style="--s:6">
+    <ul class="dev-meta">
+      <li style="--s:7"><b>Studies</b>BSc in Computer Science &amp; Engineering</li>
+      <li style="--s:8"><b>University</b>East Delta University</li>
+      <li style="--s:9"><b>Location</b>Chattogram, Bangladesh</li>
+    </ul>
+    <p class="dev-f" style="--s:10">K7X.AI &middot; Built with care</p>
+  </div>
+</dialog>
+
+<dialog id="rag-limit-dialog" class="limit-dialog" aria-labelledby="rag-limit-title">
+  <form method="dialog">
+    <button class="icon-btn limit-close" aria-label="Close">&times;</button>
+  </form>
+  <div class="limit-content">
+    <span class="limit-icon" aria-hidden="true">
+      <svg class="ic"><use href="#i-sparkle"/></svg>
+    </span>
+    <p class="limit-eyebrow">Daily message limit reached</p>
+    <h2 id="rag-limit-title">You have used all 15 messages</h2>
+    <p class="limit-copy">
+      Your daily K7X.AI message limit has been reached. Please come back after 00:00 UTC.
+    </p>
+    <p class="limit-contact">
+      To request more access, contact
+      <strong>Mohammad Farial Bin Shah, CEO</strong>.
+    </p>
+    <form method="dialog">
+      <button class="btn limit-button" value="close">Got it</button>
+    </form>
+  </div>
+</dialog>
+</body>
+</html>

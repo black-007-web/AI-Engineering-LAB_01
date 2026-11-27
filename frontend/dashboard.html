@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · K7X.AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("rind-theme")||"dark";document.documentElement.classList.add(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light")}catch(e){}</script>
+<link rel="stylesheet" href="css/style.css">
+<script>try{var s=!1;for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){s=!0;break}if(!s)location.replace("login.html?auth=signin&next="+encodeURIComponent("dashboard.html"+location.hash))}catch(e){}</script>
+<script>addEventListener("DOMContentLoaded",function(){requestAnimationFrame(function(){requestAnimationFrame(function(){document.documentElement.classList.add("ready")})})})</script>
+<script type="module" src="js/app.js"></script>
+<script src="js/nav.js" defer></script>
+</head>
+<body data-screen="app">
+<script>try{var s=!1;for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){s=!0;break}document.body.dataset.screen=s?"app":"home"}catch(e){}</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h7"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+<symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<div id="cfg-banner" class="banner" hidden>Sign-in is off until you set your Supabase URL and publishable key in <code>js/config.js</code>.</div>
+
+<!-- APP (Agndex-style dashboard shell) -->
+<div id="app" class="screen">
+  <div id="scrim" class="scrim" hidden></div>
+  <aside class="side" id="side" aria-label="Sidebar">
+    <div class="side-head">
+      <div class="logo"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="lg" cx="100" cy="100" r="120" gradientUnits="userSpaceOnUse"><stop stop-color="var(--primary)"/><stop offset="1" stop-color="color-mix(in oklab, var(--primary) 70%, white)"/></radialGradient></defs><path fill="url(#lg)" d="M0 0A100 100 0 0 0 100 100V0Z"/><path fill="url(#lg)" d="M100 100H200V0A100 100 0 0 1 100 100Z"/></svg><span>Rind</span></div>
+      <span class="env-badge">Document AI</span>
+    </div>
+    <nav class="side-nav" aria-label="Main">
+      <div><p class="nav-label">General</p><a href="#/overview" data-view="overview"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Overview</span></a></div>
+      <div><p class="nav-label">Workspace</p>
+        <a href="#/chat" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span></a>
+        <a href="#/documents" data-view="documents"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Documents</span></a>
+        <a href="#/ask" data-view="ask"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Ask documents</span></a>
+        <a href="#/summarize" data-view="summarize"><svg class="ic" aria-hidden="true"><use href="#i-lines"/></svg><span>Summarize</span></a></div>
+      <div><p class="nav-label">Insights</p><a href="#/analytics" data-view="analytics"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Analytics</span></a></div>
+      <div><p class="nav-label">Assistant</p><a href="k7x.html" id="k7x-link"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span>K7X AI</span><span class="pill-info" style="margin-left:auto">New</span></a></div>
+    </nav>
+    <div class="side-foot">
+      <button id="signout" class="nav-btn logout" type="button"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg><span>Logout</span></button>
+      <div class="userbtn"><span class="avatar" id="avatar" aria-hidden="true">?</span><span id="who" class="who"></span></div>
+    </div>
+  </aside>
+
+  <div class="shell"><div class="panel">
+    <header class="top">
+      <div class="top-l">
+        <button id="menu-btn" class="icon-btn menu-btn" type="button" aria-label="Open navigation" aria-controls="side" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <p class="crumbs"><span>Rind</span><i class="sep">|</i><span>Workspace</span><i class="sep">|</i><b id="crumb-page">Overview</b></p>
+      </div>
+      <div class="top-r">
+        <p class="chip model-chip" id="model-chip" hidden><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span id="model-text"></span></p>
+        <p class="chip"><span class="dot" data-health="down"></span><span data-health-text>Checking backend…</span></p>
+        <div class="theme" id="theme">
+          <button id="theme-btn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="menu" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg></button>
+          <div id="theme-menu" class="menu" role="menu" aria-label="Theme" hidden>
+            <button role="menuitemradio" data-theme="light" type="button"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg>Light</button>
+            <button role="menuitemradio" data-theme="dark" type="button"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>Dark</button>
+            <button role="menuitemradio" data-theme="system" type="button"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg>System</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+
+      <section class="view stage" id="view-overview">
+        <div class="page-head"><h2 tabindex="-1">Overview</h2><p class="sub" id="ov-hello"></p></div>
+        <div class="meta">
+          <span class="mchip strong"><svg class="ic" aria-hidden="true"><use href="#i-stack"/></svg>Workspace</span>
+          <span class="mchip"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg>Session data resets on refresh</span>
+        </div>
+        <hr>
+        <div class="deck">
+          <article class="card depth d1"><div class="sec-title"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><h3>Session</h3></div><p id="ov-me" class="sub">Checking with the backend…</p><dl class="kv" id="ov-profile"></dl></article>
+          <article class="card depth d2"><div class="sec-title"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><h3>Documents this session</h3></div><p class="big" id="ov-docs">0</p><p class="sub">Session-only. Cleared on refresh.</p><a class="btn ghost" href="#/documents">Upload a document</a></article>
+          <article class="card depth d3 wide"><div class="sec-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><h3>Latest output: <span id="ov-last-kind"></span></h3></div><p class="out" id="ov-last"></p></article>
+          <article class="card depth d4 wide"><div class="sec-title"><h3>Jump in</h3></div><div class="actions"><a class="btn" href="#/chat">Chat</a><a class="btn ghost" href="#/ask">Ask documents</a><a class="btn ghost" href="#/summarize">Summarize</a></div></article>
+        </div>
+      </section>
+
+      <section class="view chat-page" id="view-chat" hidden>
+        <div class="page-head"><h2 tabindex="-1">Chat</h2><p class="sub">Each message is sent on its own. The backend doesn’t receive earlier messages, so this history is for reading only.</p></div>
+        <div class="thread">
+          <div id="chat-empty" class="hero-empty">
+            <span class="orb" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
+            <h3>What would you like to know?</h3>
+            <p class="sub">Press Enter to send, Shift+Enter for a new line.</p>
+            <div class="suggests">
+              <button type="button" data-suggest="Explain retrieval-augmented generation in simple terms.">Explain retrieval-augmented generation</button>
+              <button type="button" data-suggest="Give me five questions I could ask about a research proposal.">Questions to ask about a proposal</button>
+              <button type="button" data-suggest="What makes a summary faithful to its source document?">What makes a summary faithful?</button>
+            </div>
+          </div>
+          <ol id="chat-log" aria-live="polite" aria-label="Conversation"></ol>
+        </div>
+        <p id="chat-msg" class="msg" hidden></p>
+        <form id="chat-form" class="composer">
+          <label class="sr" for="chat-input">Your message</label>
+          <textarea id="chat-input" rows="1" placeholder="Message the assistant" required></textarea>
+          <div class="composer-actions">
+            <button id="chat-clear" class="btn ghost sm" type="button">Clear</button>
+            <button id="chat-send" class="btn send" type="submit" aria-label="Send"><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg><span class="sr">Send</span></button>
+          </div>
+        </form>
+      </section>
+
+      <section class="view" id="view-documents" hidden>
+        <div class="page-head"><h2 tabindex="-1">Documents</h2><p class="sub">Upload a file to get a document ID you can ask about or summarize.</p></div>
+        <form id="upload-form" class="card">
+          <label id="drop" class="drop" for="file-input"><svg class="ic big-ic" aria-hidden="true"><use href="#i-upload"/></svg><strong>Drop a file here or choose one</strong><span>Accepted: <span id="accepted"></span></span><span id="file-name">No file chosen</span></label>
+          <input id="file-input" class="sr" type="file">
+          <progress id="upload-progress" max="100" value="0" hidden></progress>
+          <p id="upload-status" class="sub" aria-live="polite"></p>
+          <button id="upload-btn" class="btn" type="submit" disabled>Upload document</button>
+          <p id="upload-msg" class="msg" hidden></p>
+        </form>
+        <div id="upload-result" class="card" hidden></div>
+        <hr>
+        <div class="sec">
+          <div class="sec-title"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><h3>Uploaded in this browser session</h3><span class="pill-info" id="doc-count">0 documents</span></div>
+          <p id="doc-empty" class="empty">Nothing uploaded yet. The backend has no document list, so only this session’s uploads appear here.</p>
+          <ul id="doc-list" class="docs"></ul>
+        </div>
+      </section>
+
+      <section class="view" id="view-ask" hidden>
+        <div class="page-head"><h2 tabindex="-1">Ask documents</h2><p class="sub">Ask a question and inspect how the answer was built.</p></div>
+        <div class="devbar"><label class="switch"><input type="checkbox" id="dev-mode" role="switch"><span class="knob" aria-hidden="true"></span>Developer mode</label>
+          <small>Shows retrieval, context, citation and evidence diagnostics whenever the backend returns them. This only changes what the browser displays; restrict debug data on the server.</small></div>
+        <form id="ask-form" class="card">
+          <label for="ask-q">Question</label>
+          <textarea id="ask-q" rows="3" required></textarea>
+          <div class="grid2">
+            <div><label for="ask-doc">Document (optional)</label><select id="ask-doc" data-docs="All documents"></select></div>
+            <div><label for="ask-id">Or paste a document ID</label><input id="ask-id" autocomplete="off"></div>
+          </div>
+          <label for="ask-k">Passages to retrieve (1–20)</label>
+          <input id="ask-k" type="number" min="1" max="20" value="5">
+          <button id="ask-btn" class="btn" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Ask</button>
+          <p id="ask-msg" class="msg" hidden></p>
+        </form>
+        <div id="ask-runs-wrap" hidden><h3 class="sect">Runs this session</h3><div id="ask-runs" class="runs"></div></div>
+        <div id="ask-out" aria-live="polite" hidden></div>
+      </section>
+
+      <section class="view" id="view-summarize" hidden>
+        <div class="page-head"><h2 tabindex="-1">Summarize</h2><p class="sub">Summarize a document you uploaded, or paste a document ID.</p></div>
+        <form id="sum-form" class="card">
+          <div class="grid2">
+            <div><label for="sum-doc">Uploaded document</label><select id="sum-doc" data-docs="Choose a document"></select></div>
+            <div><label for="sum-id">Or paste a document ID</label><input id="sum-id" autocomplete="off"></div>
+          </div>
+          <button id="sum-btn" class="btn" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Summarize</button>
+          <p id="sum-msg" class="msg" hidden></p>
+        </form>
+        <div id="sum-out" class="card result" hidden>
+          <div class="sec-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><h3>Summary</h3></div><p id="sum-text" class="out"></p><details id="sum-raw" hidden></details>
+        </div>
+      </section>
+
+      <section class="view neu-panel" id="view-analytics" hidden>
+        <div class="page-head"><h2 tabindex="-1">Analytics</h2><p class="sub">Measured in this browser tab only. Resets on refresh. These are not server statistics.</p></div>
+        <p id="an-empty" class="empty">No requests yet. Use the app and the numbers fill in.</p>
+        <div class="neu-grid">
+          <div class="neu ringbox"><div class="ring" style="--p:0"><b id="an-rate">–</b></div><span>Success rate</span></div>
+          <div class="neu"><span>Requests</span><strong id="an-req">0</strong><small><span id="an-fail">0</span> failed</small></div>
+          <div class="neu"><span>Average latency</span><strong id="an-lat">–</strong></div>
+          <div class="neu"><span>Tokens reported</span><strong id="an-tok">–</strong></div>
+          <div class="neu in"><span>Uploads</span><strong id="an-up">0</strong></div>
+          <div class="neu in"><span>Chats</span><strong id="an-chat">0</strong></div>
+          <div class="neu in"><span>Questions</span><strong id="an-ask">0</strong></div>
+          <div class="neu in"><span>Summaries</span><strong id="an-sum">0</strong></div>
+          <div class="neu wide"><span>Latency of the last 20 requests (ms)</span><div id="an-bars" class="bars"></div></div>
+        </div>
+      </section>
+    </main>
+  </div></div>
+</div>
+</body>
+</html>

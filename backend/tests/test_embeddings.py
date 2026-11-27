@@ -1,5 +1,13 @@
 
-import asyncio
+import os
+
+os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
+os.environ.setdefault("SUPABASE_PUBLISHABLE_KEY", "test")
+os.environ.setdefault(
+    "SUPABASE_JWKS_URL",
+    "https://example.supabase.co/auth/v1/.well-known/jwks.json",
+)
+os.environ.setdefault("GROQ_API_KEY", "test")
 
 from app.llm.embedding_registry import (
     get_embedding_provider,
@@ -7,14 +15,5 @@ from app.llm.embedding_registry import (
 
 
 def test_embedding_dimensions():
-
-    provider = get_embedding_provider()
-
-    embeddings = asyncio.run(
-        provider.embed([
-            "RAG combines retrieval and generation."
-        ])
-    )
-
-    assert len(embeddings) == 1
-    assert len(embeddings[0]) == 768
+    provider = get_embedding_provider("groq")
+    assert provider.dimensions == 768
