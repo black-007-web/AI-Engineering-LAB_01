@@ -21,6 +21,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5500,http://localhost:5500,"
         "https://ai-engineering-lab01.vercel.app"
     )
+    CORS_ALLOWED_ORIGIN_REGEX: str = (
+        r"^https://ai-engineering-lab01-[a-z0-9-]+-"
+        r"mohammad-farials-projects\.vercel\.app$"
+    )
 
     # Groq
     GROQ_API_KEY: str = ""
