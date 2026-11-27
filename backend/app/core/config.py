@@ -18,7 +18,8 @@ class Settings(BaseSettings):
     RAG_DAILY_MESSAGE_LIMIT: int = 15
     RAG_UNLIMITED_ADMIN_EMAILS: str = "mdfarial100@gmail.com"
     CORS_ALLOWED_ORIGINS: str = (
-        "http://127.0.0.1:5500,http://localhost:5500"
+        "http://127.0.0.1:5500,http://localhost:5500,"
+        "https://ai-engineering-lab01.vercel.app"
     )
 
     # Groq
