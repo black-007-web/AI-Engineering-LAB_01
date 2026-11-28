@@ -1,5 +1,9 @@
+
+import re
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from app.core.config import settings
 from app.api.routes import users
 from app.api.routes.chat import router as chat_router
@@ -8,15 +12,16 @@ from app.api.v1 import rag
 from app.api.v1 import summarization
 
 
-
-
-
-
 app = FastAPI(
     title="AI Engineering Lab",
     description="AI Engineering practice platform",
-    version="1.0.0"
+    version="1.0.0",
 )
+
+
+# ==========================================
+# CORS CONFIGURATION
+# ==========================================
 
 allowed_origins = [
     origin.strip().rstrip("/")
@@ -24,36 +29,48 @@ allowed_origins = [
     if origin.strip()
 ]
 
+cors_regex = settings.CORS_ALLOWED_ORIGIN_REGEX or None
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_origin_regex=settings.CORS_ALLOWED_ORIGIN_REGEX,
+    allow_origin_regex=cors_regex,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
-)
-import re
-
-cors_pattern = (
-    re.compile(settings.CORS_ALLOWED_ORIGIN_REGEX)
-    if settings.CORS_ALLOWED_ORIGIN_REGEX
-    else None
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
-print("\n========== CORS CONFIGURATION ==========")
+
+# ==========================================
+# TEMPORARY CORS DIAGNOSTICS
+# ==========================================
+
+test_origin = (
+    "https://ai-engineering-lab01-dlvydapwe-mohammad-farials-projects.vercel.app"
+)
+
+cors_pattern = re.compile(cors_regex) if cors_regex else None
+
+print("\n========== RAILWAY CORS DIAGNOSTICS ==========")
 print("ALLOWED ORIGINS:", allowed_origins)
-print("ALLOWED REGEX:", settings.CORS_ALLOWED_ORIGIN_REGEX)
+print("ALLOWED REGEX:", repr(cors_regex))
+print("CURRENT VERCEL ORIGIN:", test_origin)
+print("EXPLICITLY ALLOWED:", test_origin in allowed_origins)
 print(
-    "VERCEL ORIGIN MATCH:",
-    bool(
-        cors_pattern
-        and cors_pattern.fullmatch(
-            "https://ai-engineering-lab01-7ljhpdk7e-mohammad-farials-projects.vercel.app"
-        )
-    )
+    "REGEX MATCH:",
+    bool(cors_pattern and cors_pattern.fullmatch(test_origin)),
 )
-print("========================================\n")
+print(
+    "EXPECTED TO BE ALLOWED:",
+    test_origin in allowed_origins
+    or bool(cors_pattern and cors_pattern.fullmatch(test_origin)),
+)
+print("===============================================\n")
 
+
+# ==========================================
+# API ROUTERS
+# ==========================================
 
 app.include_router(users.router)
 app.include_router(chat_router)
@@ -61,14 +78,21 @@ app.include_router(documents_router)
 app.include_router(rag.router)
 app.include_router(summarization.router)
 
+
+# ==========================================
+# HEALTH ENDPOINTS
+# ==========================================
+
 @app.get("/")
 async def root():
     return {
         "project": "AI Engineering Lab",
-        "status": "running"
+        "status": "running",
     }
 
 
 @app.get("/health")
 async def health():
-    return {"status": "healthy"}
+    return {
+        "status": "healthy",
+    }
