@@ -55,6 +55,29 @@ function detail(d, s) {
     422: "The backend rejected the request as invalid.", 429: "Too many requests. Wait a moment and retry." })[s] || `Request failed (HTTP ${s}).`;
 }
 const parse = (t) => { try { return t ? JSON.parse(t) : null; } catch { return t; } };
+/* ---- backend health check with timeout ---- */
+export async function checkBackendHealth(timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/health`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) return false;
+
+    const data = await response.json();
+    return data?.status === "healthy";
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 async function need() {
   const t = await getToken();
   if (!t) throw new ApiError("Your session has ended. Sign in again.", 401);

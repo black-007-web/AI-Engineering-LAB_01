@@ -1,5 +1,5 @@
 
-import { renderMarkdown } from "./markdown.js";
+import { renderMarkdown } from "./mrkdn.js";
 
 export function renderAnswer(answer) {
   try {

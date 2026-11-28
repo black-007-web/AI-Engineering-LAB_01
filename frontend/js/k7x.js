@@ -1,6 +1,6 @@
 /* K7X.AI: customer-facing assistant (RAG answers in a standard chat) + analytics dashboard. */
 import { isConfigured, onAuth, getToken, signIn, signUp, signOut } from "./auth.js";
-import { api, $, $$, h, msg, busy, noteTokens } from "./api.js";
+import { api, $, $$, h, msg, busy, noteTokens, checkBackendHealth } from "./api.js";
 import { initTheme } from "./theme.js";
 import { analyze } from "./debug.js";
 import { record, rate, onData } from "./k7x-data.js";
@@ -46,14 +46,45 @@ $("#scrim").addEventListener("click", closeNav);
 addEventListener("keydown", (e) => e.key === "Escape" && closeNav());
 
 /* ---------- backend health ---------- */
+/* ---------- backend health ---------- */
+let healthInFlight = false;
+let healthResolved = false;
+
 async function health() {
-  let kind = "down", label = "Backend offline";
-  try { const d = await api("/health", { auth: false, track: false }); [kind, label] = d?.status === "healthy" ? ["ok", "Backend online"] : ["warn", "Backend answered unexpectedly"]; } catch { /* offline */ }
-  $$("[data-health]").forEach((e) => (e.dataset.health = kind));
-  $$("[data-health-text]").forEach((e) => (e.textContent = label));
+  if (healthInFlight) return;
+
+  healthInFlight = true;
+
+  if (!healthResolved) {
+    $$("[data-health]").forEach((e) => (e.dataset.health = "checking"));
+    $$("[data-health-text]").forEach(
+      (e) => (e.textContent = "Checking backend...")
+    );
+  }
+
+  try {
+    const online = await checkBackendHealth();
+
+    const kind = online ? "ok" : "down";
+    const label = online ? "Backend online" : "Backend offline";
+
+    $$("[data-health]").forEach((e) => (e.dataset.health = kind));
+    $$("[data-health-text]").forEach((e) => (e.textContent = label));
+  } finally {
+    healthResolved = true;
+    healthInFlight = false;
+  }
 }
-health(); setInterval(() => { if (!document.hidden) health(); }, 20000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) health(); });
+
+health();
+
+setInterval(() => {
+  if (!document.hidden) health();
+}, 20000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) health();
+});
 
 /* ---------- chat ---------- */
 const log = $("#chat-log"), empty = $("#chat-empty"), form = $("#chat-form"), input = $("#chat-input"), err = $("#chat-msg"), send = $("#chat-send");

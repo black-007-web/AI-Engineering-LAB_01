@@ -1,14 +1,38 @@
 /* Landing page behaviour: health chip, reveal-on-scroll, count-up, particle network, spotlight, scrollspy. */
-import { api, $, $$ } from "./api.js";
+import { checkBackendHealth, $, $$ } from "./api.js";
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* ---------- backend health ---------- */
+let healthInFlight = false;
+
 async function health() {
-  let kind = "down", label = "Backend offline";
-  try { const d = await api("/health", { auth: false, track: false }); [kind, label] = d?.status === "healthy" ? ["ok", "Backend online"] : ["warn", "Backend answered unexpectedly"]; } catch { /* offline */ }
-  $$("[data-health]").forEach((e) => (e.dataset.health = kind));
-  $$("[data-health-text]").forEach((e) => (e.textContent = label));
+  if (healthInFlight) return;
+
+  healthInFlight = true;
+
+  try {
+    const online = await checkBackendHealth();
+
+    const kind = online ? "ok" : "down";
+    const label = online ? "Backend online" : "Backend offline";
+
+    $$("[data-health]").forEach((e) => {
+      e.dataset.health = kind;
+    });
+
+    $$("[data-health-text]").forEach((e) => {
+      e.textContent = label;
+    });
+  } finally {
+    healthInFlight = false;
+  }
 }
-health(); setInterval(() => { if (!document.hidden) health(); }, 20000);
+
+health();
+
+setInterval(() => {
+  if (!document.hidden) health();
+}, 20000);
 
 /* reveal + count-up */
 const count = (el) => { const to = +el.dataset.to; if (RM || !to) return (el.textContent = to); const t0 = performance.now();

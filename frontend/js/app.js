@@ -1,5 +1,5 @@
 import { isConfigured, onAuth, getToken, signOut } from "./auth.js";
-import { api, $, $$, h, msg, busy, stats, last, onStats } from "./api.js";
+import { api, $, $$, h, msg, busy, stats, last, onStats, checkBackendHealth } from "./api.js";
 import { sessionDocs, initDocuments } from "./documents.js";
 import { initTheme } from "./theme.js";
 import { initChat } from "./chat.js";
@@ -43,19 +43,38 @@ $("#menu-btn").addEventListener("click", () => {
 });
 $("#scrim").addEventListener("click", closeNav);
 addEventListener("keydown", (e) => e.key === "Escape" && closeNav());
-
 /* ---------- backend health ---------- */
-async function health() {
-  let kind = "down", label = "Backend offline";
-  try {
-    const d = await api("/health", { auth: false, track: false });
-    [kind, label] = d?.status === "healthy" ? ["ok", "Backend online"] : ["warn", "Backend answered unexpectedly"];
-  } catch { /* offline */ }
-  $$("[data-health]").forEach((e) => (e.dataset.health = kind));
-  $$("[data-health-text]").forEach((e) => (e.textContent = label));
-}
-health(); setInterval(health, 20000);
+let healthInFlight = false;
+let healthResolved = false;
 
+async function health() {
+  if (healthInFlight) return;
+
+  healthInFlight = true;
+
+  if (!healthResolved) {
+    $$("[data-health]").forEach((e) => (e.dataset.health = "checking"));
+    $$("[data-health-text]").forEach(
+      (e) => (e.textContent = "Checking backend...")
+    );
+  }
+
+  try {
+    const online = await checkBackendHealth();
+
+    const kind = online ? "ok" : "down";
+    const label = online ? "Backend online" : "Backend offline";
+
+    $$("[data-health]").forEach((e) => (e.dataset.health = kind));
+    $$("[data-health-text]").forEach((e) => (e.textContent = label));
+  } finally {
+    healthResolved = true;
+    healthInFlight = false;
+  }
+}
+
+health();
+setInterval(health, 20000);
 /* ---------- overview (spatial) ---------- */
 async function verifyMe() {
   try {
