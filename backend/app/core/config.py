@@ -17,13 +17,15 @@ class Settings(BaseSettings):
     LLM_MAX_COMPLETION_TOKENS: int = 1024
     RAG_DAILY_MESSAGE_LIMIT: int = 15
     RAG_UNLIMITED_ADMIN_EMAILS: str = "mdfarial100@gmail.com"
+        # CORS
     CORS_ALLOWED_ORIGINS: str = (
-        "http://127.0.0.1:5500,http://localhost:5500,"
-        "https://ai-engineering-lab01.vercel.app,"
-        "https://ai-engineering-lab01-7jztieg1l-mohammad-farials-projects.vercel.app"
+        "http://127.0.0.1:5500,"
+        "http://localhost:5500,"
+        "https://ai-engineering-lab01.vercel.app"
     )
+
     CORS_ALLOWED_ORIGIN_REGEX: str = (
-        r"^https://ai-engineering-lab01-[a-z0-9-]+(?:-mohammad-farials-projects)?\.vercel\.app$"
+        r"^https://ai-engineering-lab01-[a-z0-9-]+\.vercel\.app$"
     )
 
     # Groq

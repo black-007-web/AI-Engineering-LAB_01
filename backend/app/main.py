@@ -32,6 +32,27 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
+import re
+
+cors_pattern = (
+    re.compile(settings.CORS_ALLOWED_ORIGIN_REGEX)
+    if settings.CORS_ALLOWED_ORIGIN_REGEX
+    else None
+)
+
+print("\n========== CORS CONFIGURATION ==========")
+print("ALLOWED ORIGINS:", allowed_origins)
+print("ALLOWED REGEX:", settings.CORS_ALLOWED_ORIGIN_REGEX)
+print(
+    "VERCEL ORIGIN MATCH:",
+    bool(
+        cors_pattern
+        and cors_pattern.fullmatch(
+            "https://ai-engineering-lab01-7ljhpdk7e-mohammad-farials-projects.vercel.app"
+        )
+    )
+)
+print("========================================\n")
 
 
 app.include_router(users.router)
