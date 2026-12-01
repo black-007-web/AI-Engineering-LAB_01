@@ -26,7 +26,7 @@ async def generate_embeddings(
     texts: list[str],
 ) -> list[list[float]]:
 
-    provider = get_embedding_provider("groq")
+    provider = get_embedding_provider("nomic")
     all_embeddings = []
 
     for start in range(0, len(texts), EMBEDDING_BATCH_SIZE):
@@ -34,7 +34,10 @@ async def generate_embeddings(
             start:start + EMBEDDING_BATCH_SIZE
         ]
 
-        embeddings = await provider.embed(batch)
+        embeddings = await provider.embed(
+            batch,
+            task_type="search_document",
+        )
 
         if len(embeddings) != len(batch):
             raise RuntimeError(

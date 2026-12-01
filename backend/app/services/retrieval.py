@@ -110,10 +110,11 @@ async def retrieve_chunks(
     # 2. GENERATE EMBEDDINGS IN ONE BATCH
     # =====================================
 
-    embedding_provider = get_embedding_provider("groq")
+    embedding_provider = get_embedding_provider("nomic")
 
     query_embeddings = await embedding_provider.embed(
-        query_variants
+        query_variants,
+        task_type="search_query",
     )
 
     if len(query_embeddings) != len(query_variants):

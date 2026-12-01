@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     GROQ_EMBED_MODEL: str = "nomic-embed-text-v1_5"
 
+    # Nomic embeddings
+    NOMIC_API_KEY: str = ""
+    NOMIC_EMBED_MODEL: str = "nomic-embed-text-v1.5"
+
     # Gemini
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
