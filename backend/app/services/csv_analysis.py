@@ -9,6 +9,7 @@ it never calculates anything itself and no model-written code is executed.
 
 import io
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -25,18 +26,17 @@ AGG_FUNCS = {
     "count", "nunique", "std", "var",
 }
 NUMERIC_ONLY_FUNCS = {"sum", "mean", "median", "std", "var"}
-FILTER_OPS = {"==", "!=", ">", ">=", "<", "<=", "contains", "in"}
+FILTER_OPS = {
+    "==", "!=", ">", ">=", "<", "<=", "contains", "in", "between",
+}
 OPERATIONS = {
     "aggregate", "describe", "top_n",
     "count_rows", "value_counts", "correlation",
 }
 
-MAX_FILTERS = 8
-MAX_GROUP_BY = 3
-MAX_METRICS = 6
 MAX_CHART_POINTS = 30
-MAX_TABLE_COLUMNS = 12
 MAX_PROFILE_VALUES = 15
+MAX_DERIVED_EXPRESSION_DEPTH = 8
 
 
 class CsvAnalysisError(ValueError):
@@ -55,6 +55,10 @@ class CsvPlanningError(CsvAnalysisError):
 # ----------------------------------------------------------------------
 
 _NUMERIC_JUNK = re.compile(r"[,\s$€£¥%]")
+_DATE_COLUMN_NAME = re.compile(r"(?:date|datetime|timestamp|time)", re.I)
+_ISO_DATE_VALUE = re.compile(
+    r"^\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?(?:[ T].*)?$"
+)
 
 
 def _to_numeric_if_mostly_numeric(series: pd.Series) -> pd.Series:
@@ -83,6 +87,29 @@ def _to_numeric_if_mostly_numeric(series: pd.Series) -> pd.Series:
         return result.astype("int64")
 
     return result
+
+
+def _date_series(series: pd.Series) -> pd.Series:
+    return pd.to_datetime(series, format="mixed", errors="coerce")
+
+
+def _is_date_column(df: pd.DataFrame, column: str) -> bool:
+    series = df[column]
+
+    if is_numeric(df, column) or series.dropna().empty:
+        return False
+
+    if _DATE_COLUMN_NAME.search(column):
+        return _date_series(series).notna().any()
+
+    text = series.dropna().astype(str).str.strip()
+    date_shaped = text.str.match(_ISO_DATE_VALUE)
+
+    return (
+        bool(date_shaped.any())
+        and date_shaped.mean() >= 0.8
+        and _date_series(text).notna().mean() >= 0.8
+    )
 
 
 def _normalize_frame(df: pd.DataFrame) -> pd.DataFrame:
@@ -232,16 +259,25 @@ def profile(df: pd.DataFrame, sample_rows: int = 3) -> dict:
     columns = []
 
     for name in df.columns:
+        kind = (
+            "numeric" if is_numeric(df, name)
+            else "date" if _is_date_column(df, name)
+            else "text"
+        )
         info = {
             "name": name,
-            "kind": "numeric" if is_numeric(df, name) else "text",
+            "kind": kind,
             "nulls": int(df[name].isna().sum()),
             "unique": int(df[name].nunique(dropna=True)),
         }
 
-        if info["kind"] == "numeric":
+        if kind == "numeric":
             info["min"] = _py(df[name].min())
             info["max"] = _py(df[name].max())
+        elif kind == "date":
+            dates = _date_series(df[name]).dropna()
+            info["min"] = dates.min().date().isoformat()
+            info["max"] = dates.max().date().isoformat()
         elif 0 < info["unique"] <= MAX_PROFILE_VALUES:
             # Lets the planner map "online orders" or "returned" to the
             # right column and the exact spelling of its values.
@@ -304,6 +340,94 @@ def _as_list(value: Any) -> list:
     return value if isinstance(value, list) else [value]
 
 
+def _limited_items(value: Any, limit: int, label: str) -> list:
+    items = _as_list(value)
+    if len(items) > limit:
+        raise CsvAnalysisError(
+            f"The analysis request has {len(items)} {label}; the limit is "
+            f"{limit}. Narrow the request instead of dropping calculations."
+        )
+    return items
+
+
+def _normalize_filters(df: pd.DataFrame, value: Any) -> list[dict]:
+    filters = []
+    for item in _as_list(value):
+        if not isinstance(item, dict):
+            raise CsvAnalysisError("Invalid filter.")
+
+        op = str(item.get("op") or "").strip().lower()
+        if op not in FILTER_OPS:
+            raise CsvAnalysisError(f"Unsupported filter operator '{op}'.")
+
+        filter_value = item.get("value")
+        if op == "between" and (
+            not isinstance(filter_value, (list, tuple))
+            or len(filter_value) != 2
+        ):
+            raise CsvAnalysisError(
+                "A between filter needs exactly two boundary values."
+            )
+
+        filters.append({
+            "column": resolve_column(df, item.get("column")),
+            "op": op,
+            "value": list(filter_value) if op == "between" else filter_value,
+        })
+
+    return filters
+
+
+def _normalize_expression(
+    expression: Any,
+    known_names: set[str],
+    depth: int = 0,
+) -> Any:
+    if depth > MAX_DERIVED_EXPRESSION_DEPTH:
+        raise CsvAnalysisError("A derived metric expression is too complex.")
+
+    if isinstance(expression, str):
+        if expression not in known_names:
+            raise CsvAnalysisError(
+                f"Derived metric references unknown metric '{expression}'."
+            )
+        return expression
+
+    if isinstance(expression, bool):
+        raise CsvAnalysisError("Boolean values are not valid metric operands.")
+
+    if isinstance(expression, (int, float)):
+        if not math.isfinite(float(expression)):
+            raise CsvAnalysisError("Metric operands must be finite numbers.")
+        return expression
+
+    if not isinstance(expression, dict):
+        raise CsvAnalysisError("Invalid derived metric expression.")
+
+    operator = str(
+        expression.get("operator") or expression.get("op") or ""
+    ).strip()
+    if operator not in {"+", "-", "*", "/"}:
+        raise CsvAnalysisError(
+            f"Unsupported derived metric operator '{operator}'."
+        )
+
+    if "left" not in expression or "right" not in expression:
+        raise CsvAnalysisError(
+            "A derived metric operation needs left and right operands."
+        )
+
+    return {
+        "operator": operator,
+        "left": _normalize_expression(
+            expression["left"], known_names, depth + 1
+        ),
+        "right": _normalize_expression(
+            expression["right"], known_names, depth + 1
+        ),
+    }
+
+
 def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
     """Validate an analysis spec and return it with canonical names."""
 
@@ -317,31 +441,26 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
             f"Unsupported operation '{operation}'."
         )
 
-    filters = []
-
-    for item in _as_list(spec.get("filters"))[:MAX_FILTERS]:
-        if not isinstance(item, dict):
-            raise CsvAnalysisError("Invalid filter.")
-
-        op = str(item.get("op") or "").strip().lower()
-
-        if op not in FILTER_OPS:
-            raise CsvAnalysisError(f"Unsupported filter operator '{op}'.")
-
-        filters.append({
-            "column": resolve_column(df, item.get("column")),
-            "op": op,
-            "value": item.get("value"),
-        })
-
+    filters = _normalize_filters(
+        df,
+        _limited_items(
+            spec.get("filters"), settings.CSV_MAX_FILTERS, "global filters"
+        ),
+    )
     group_by = [
         resolve_column(df, name)
-        for name in _as_list(spec.get("group_by"))[:MAX_GROUP_BY]
+        for name in _limited_items(
+            spec.get("group_by"), settings.CSV_MAX_GROUP_BY, "grouping columns"
+        )
     ]
+    if len(set(group_by)) != len(group_by):
+        raise CsvAnalysisError("A grouping column cannot be repeated.")
 
     metrics = []
 
-    for item in _as_list(spec.get("metrics"))[:MAX_METRICS]:
+    for item in _limited_items(
+        spec.get("metrics"), settings.CSV_MAX_METRICS, "metrics"
+    ):
         if not isinstance(item, dict):
             raise CsvAnalysisError("Invalid metric.")
 
@@ -353,37 +472,112 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
         raw_column = item.get("column")
 
         if raw_column in (None, "", "*") and func == "count":
-            metrics.append({"column": "*", "func": "count"})
-            continue
+            column = "*"
+        else:
+            column = resolve_column(df, raw_column)
 
-        column = resolve_column(df, raw_column)
+            if func in NUMERIC_ONLY_FUNCS and not is_numeric(df, column):
+                raise CsvAnalysisError(
+                    f"'{func}' needs a numeric column, but '{column}' "
+                    "contains text."
+                )
 
-        if func in NUMERIC_ONLY_FUNCS and not is_numeric(df, column):
+        default_name = "count" if column == "*" else f"{func}_{column}"
+        name = str(item.get("name") or default_name).strip()
+        if not name or len(name) > 80:
+            raise CsvAnalysisError("Metric names must contain 1 to 80 characters.")
+        metrics.append({"name": name, "column": column, "func": func})
+
+    metric_names = {metric["name"] for metric in metrics}
+    if len(metric_names) != len(metrics):
+        raise CsvAnalysisError(
+            "Metric names must be unique. Give repeated calculations "
+            "different names."
+        )
+    if metric_names.intersection(group_by):
+        raise CsvAnalysisError(
+            "Metric names cannot overwrite grouping column names."
+        )
+
+    raw_metric_filters = spec.get("metric_filters") or {}
+    if not isinstance(raw_metric_filters, dict):
+        raise CsvAnalysisError("Metric filters must be an object by metric name.")
+
+    unknown_metric_filters = set(raw_metric_filters) - metric_names
+    if unknown_metric_filters:
+        raise CsvAnalysisError(
+            "Metric filters reference unknown metric(s): "
+            + ", ".join(sorted(map(str, unknown_metric_filters)))
+            + "."
+        )
+    metric_filters = {
+        name: _normalize_filters(df, value)
+        for name, value in raw_metric_filters.items()
+    }
+    if sum(map(len, metric_filters.values())) + len(filters) > settings.CSV_MAX_FILTERS:
+        raise CsvAnalysisError(
+            f"The analysis supports at most {settings.CSV_MAX_FILTERS} "
+            "filters across the whole plan."
+        )
+
+    derived_metrics = []
+    if spec.get("derived_metrics") and operation != "aggregate":
+        raise CsvAnalysisError(
+            "Derived metrics are only supported for aggregate operations."
+        )
+    for item in _limited_items(
+        spec.get("derived_metrics"),
+        settings.CSV_MAX_DERIVED_METRICS,
+        "derived metrics",
+    ):
+        if not isinstance(item, dict):
+            raise CsvAnalysisError("Invalid derived metric.")
+        name = str(item.get("name") or "").strip()
+        if not name or len(name) > 80:
             raise CsvAnalysisError(
-                f"'{func}' needs a numeric column, but '{column}' "
-                "contains text."
+                "Derived metric names must contain 1 to 80 characters."
             )
-
-        metrics.append({"column": column, "func": func})
+        if name in metric_names or name in group_by:
+            raise CsvAnalysisError(f"Metric name '{name}' is already in use.")
+        expression = item.get("expression")
+        if expression is None and (
+            "left" in item and "right" in item
+        ):
+            expression = {
+                "operator": item.get("operator") or item.get("op"),
+                "left": item["left"],
+                "right": item["right"],
+            }
+        expression = _normalize_expression(expression, metric_names)
+        derived_metrics.append({"name": name, "expression": expression})
+        metric_names.add(name)
 
     # "Top N" style operations default to 10 rows. Everything else shows as
     # many rows as allowed, so a grouped total never silently drops groups.
-    try:
-        limit = int(spec.get("limit"))
-    except (TypeError, ValueError):
+    if spec.get("limit") is None:
         limit = (
             10
             if operation in {"top_n", "value_counts"}
             else settings.CSV_MAX_RESULT_ROWS
         )
-
-    limit = max(1, min(limit, settings.CSV_MAX_RESULT_ROWS))
+    else:
+        try:
+            limit = int(spec["limit"])
+        except (TypeError, ValueError) as exc:
+            raise CsvAnalysisError("The result row limit must be an integer.") from exc
+    if limit < 1 or limit > settings.CSV_MAX_RESULT_ROWS:
+        raise CsvAnalysisError(
+            f"The result row limit must be between 1 and "
+            f"{settings.CSV_MAX_RESULT_ROWS}."
+        )
 
     normalized = {
         "operation": operation,
         "filters": filters,
         "group_by": group_by,
         "metrics": metrics,
+        "metric_filters": metric_filters,
+        "derived_metrics": derived_metrics,
         "limit": limit,
         "descending": bool(spec.get("descending", True)),
     }
@@ -393,7 +587,11 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
 
     columns = [
         resolve_column(df, name)
-        for name in _as_list(spec.get("columns"))[:MAX_TABLE_COLUMNS]
+        for name in _limited_items(
+            spec.get("columns"),
+            settings.CSV_MAX_TABLE_COLUMNS,
+            "selected columns",
+        )
     ]
     normalized["columns"] = columns
 
@@ -405,6 +603,20 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
             raise CsvAnalysisError("top_n needs a sort_by column.")
 
         normalized["sort_by"] = resolve_column(df, normalized["sort_by"])
+
+    if operation == "aggregate":
+        if any(metric_filters.values()) and not metrics:
+            raise CsvAnalysisError("Metric filters need at least one metric.")
+        valid_sort_columns = set(group_by) | metric_names
+        if normalized["sort_by"] and normalized["sort_by"] not in valid_sort_columns:
+            raise CsvAnalysisError(
+                "Aggregate sort_by must name a grouping column or metric."
+            )
+
+    if operation != "aggregate" and any(metric_filters.values()):
+        raise CsvAnalysisError(
+            "Metric-specific filters are only supported for aggregates."
+        )
 
     if operation == "value_counts" and not (columns or group_by):
         raise CsvAnalysisError("value_counts needs a column.")
@@ -421,7 +633,11 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
                 "Correlation needs at least two numeric columns."
             )
 
-        normalized["columns"] = numeric[:8]
+        if len(numeric) > 8:
+            raise CsvAnalysisError(
+                "Correlation supports at most eight numeric columns."
+            )
+        normalized["columns"] = numeric
 
     return normalized
 
@@ -446,17 +662,65 @@ def _filter_mask(df: pd.DataFrame, item: dict) -> pd.Series:
 
         return series.astype(str).str.strip().str.lower().isin(wanted)
 
-    if is_numeric(df, column):
-        try:
-            number = float(
-                _NUMERIC_JUNK.sub("", str(value))
+    if _is_date_column(df, column):
+        parsed = _date_series(series).dt.date
+
+        def date_bound(bound: Any, upper: bool = False):
+            text = str(bound).strip()
+            try:
+                if re.fullmatch(r"\d{4}", text):
+                    text = f"{text}-12-31" if upper else f"{text}-01-01"
+                elif re.fullmatch(r"\d{4}-\d{2}", text):
+                    period = pd.Period(text, freq="M")
+                    text = (
+                        period.end_time.date().isoformat()
+                        if upper
+                        else period.start_time.date().isoformat()
+                    )
+                return pd.to_datetime(text, format="mixed", errors="raise").date()
+            except (TypeError, ValueError) as exc:
+                raise CsvAnalysisError(
+                    f"'{bound}' is not a valid date for '{column}'. "
+                    "Use YYYY-MM-DD."
+                ) from exc
+
+        if op == "between":
+            lower, upper = value
+            return parsed.between(
+                date_bound(lower), date_bound(upper, upper=True), inclusive="both"
             )
-        except ValueError as exc:
+
+        target = date_bound(value, upper=op == "<=")
+        if op == "==":
+            return parsed == target
+        if op == "!=":
+            return parsed != target
+        if op == ">":
+            return parsed > target
+        if op == ">=":
+            return parsed >= target
+        if op == "<":
+            return parsed < target
+        if op == "<=":
+            return parsed <= target
+
+    if is_numeric(df, column):
+        raw_values = value if op == "between" else [value]
+        try:
+            numbers = [
+                float(_NUMERIC_JUNK.sub("", str(raw_value)))
+                for raw_value in raw_values
+            ]
+        except (TypeError, ValueError) as exc:
             raise CsvAnalysisError(
                 f"'{column}' is numeric, so '{value}' is not a valid "
                 "value to compare with."
             ) from exc
 
+        if op == "between":
+            return series.between(numbers[0], numbers[1], inclusive="both")
+
+        number = numbers[0]
         return {
             "==": series == number,
             "!=": series != number,
@@ -476,8 +740,8 @@ def _filter_mask(df: pd.DataFrame, item: dict) -> pd.Series:
         return text != target
 
     raise CsvAnalysisError(
-        f"'{op}' can only compare numeric columns, and '{column}' "
-        "contains text."
+        f"'{op}' can only compare numeric or date columns, and "
+        f"'{column}' contains text."
     )
 
 
@@ -572,6 +836,37 @@ def _describe_filters(spec: dict) -> str:
     return " where " + " and ".join(parts)
 
 
+def _evaluate_expression(expression: Any, values: dict[str, Any]) -> Any:
+    if isinstance(expression, str):
+        return values[expression]
+
+    if not isinstance(expression, dict):
+        return expression
+
+    left = _evaluate_expression(expression["left"], values)
+    right = _evaluate_expression(expression["right"], values)
+    if left is None or right is None:
+        return None
+
+    operator = expression["operator"]
+    if operator == "/" and right == 0:
+        return None
+
+    result = {
+        "+": lambda: left + right,
+        "-": lambda: left - right,
+        "*": lambda: left * right,
+        "/": lambda: left / right,
+    }[operator]()
+    return result if math.isfinite(float(result)) else None
+
+
+def _metric_value(data: pd.DataFrame, metric: dict, row_count: int) -> Any:
+    if metric["column"] == "*":
+        return row_count
+    return data[metric["column"]].agg(metric["func"])
+
+
 def run_query(df: pd.DataFrame, spec: Any) -> dict:
     """Validate `spec` and execute it with pandas over the full data."""
 
@@ -607,41 +902,52 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
         )
 
     if operation == "aggregate":
-        named = {}
-
-        for metric in spec["metrics"]:
-            if metric["column"] == "*":
-                continue
-
-            name = f"{metric['func']}_{metric['column']}"
-            named[name] = (metric["column"], metric["func"])
-
-        star_count = any(m["column"] == "*" for m in spec["metrics"])
-
         if group_by:
-            grouped = data.groupby(group_by, dropna=False)
-            sizes = grouped.size().reset_index(name="count")
-
-            if named:
-                frame = grouped.agg(**named).reset_index()
-
-                if star_count:
-                    frame = frame.merge(sizes, on=group_by, how="left")
-            else:
-                frame = sizes
-
+            frame = data[group_by].drop_duplicates().reset_index(drop=True)
             label_cols = len(group_by)
         else:
-            values = {
-                name: getattr(data[column], func)()
-                for name, (column, func) in named.items()
-            }
-
-            if star_count:
-                values["count"] = filtered_rows
-
-            frame = pd.DataFrame([values])
+            frame = pd.DataFrame(index=[0])
             label_cols = 0
+
+        for metric in spec["metrics"]:
+            name = metric["name"]
+            metric_data = apply_filters(
+                data, spec["metric_filters"].get(name, [])
+            )
+            if group_by:
+                if metric["column"] == "*":
+                    values = (
+                        metric_data.groupby(group_by, dropna=False)
+                        .size()
+                        .rename(name)
+                        .reset_index()
+                    )
+                else:
+                    values = (
+                        metric_data.groupby(group_by, dropna=False)[
+                            metric["column"]
+                        ]
+                        .agg(metric["func"])
+                        .rename(name)
+                        .reset_index()
+                    )
+                frame = frame.merge(values, on=group_by, how="left")
+                if metric["func"] in {"sum", "count", "nunique"}:
+                    frame[name] = frame[name].fillna(0)
+            else:
+                frame[name] = _metric_value(
+                    metric_data, metric, len(metric_data)
+                )
+
+        for derived in spec["derived_metrics"]:
+            name = derived["name"]
+            frame[name] = [
+                _evaluate_expression(
+                    derived["expression"],
+                    {column: row[column] for column in frame.columns},
+                )
+                for _, row in frame.iterrows()
+            ]
 
         sort_by = spec["sort_by"]
 
@@ -655,13 +961,26 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
                 ascending=not spec["descending"],
             )
 
-        title = (
-            ", ".join(
-                f"{m['func']} of {m['column']}" for m in spec["metrics"]
-            )
-            + (f" by {', '.join(group_by)}" if group_by else "")
-            + _describe_filters(spec)
+        metric_titles = [
+            f"{metric['name']} ({metric['func']} of {metric['column']})"
+            for metric in spec["metrics"]
+        ]
+        metric_titles.extend(
+            metric["name"] for metric in spec["derived_metrics"]
         )
+        title = ", ".join(metric_titles)
+        if group_by:
+            title += f" by {', '.join(group_by)}"
+        title += _describe_filters(spec)
+        for name, filters in spec["metric_filters"].items():
+            if filters:
+                title += (
+                    f"; {name} where "
+                    + " and ".join(
+                        f"{item['column']} {item['op']} {item['value']}"
+                        for item in filters
+                    )
+                )
 
         return _result(
             spec, list(frame.columns), frame, title,
@@ -670,7 +989,9 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
 
     if operation == "top_n":
         sort_by = spec["sort_by"]
-        columns = spec["columns"] or list(df.columns)[:MAX_TABLE_COLUMNS]
+        columns = spec["columns"] or list(
+            df.columns[:settings.CSV_MAX_TABLE_COLUMNS]
+        )
 
         if sort_by not in columns:
             columns = [sort_by] + columns

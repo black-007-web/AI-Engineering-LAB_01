@@ -42,10 +42,20 @@ Return ONLY a JSON object, no prose, with these keys:
 {
   "operation": "aggregate" | "count_rows" | "top_n" | "value_counts" |
                "describe" | "correlation",
-  "metrics":   [{"column": "<name or *>", "func": "sum|mean|median|min|max|count|nunique|std|var"}],
+  "metrics":   [{"name": "<unique output name>", "column": "<name or *>",
+                 "func": "sum|mean|median|min|max|count|nunique|std|var"}],
   "group_by":  ["<column>", ...],
-  "filters":   [{"column": "<name>", "op": "==|!=|>|>=|<|<=|contains|in", "value": <value>}],
-  "sort_by":   "<column or output name>",
+  "filters":   [{"column": "<name>", "op": "==|!=|>|>=|<|<=|contains|in|between",
+                 "value": <value or [lower, upper]>}],
+  "metric_filters": {
+    "<metric name>": [{"column": "<name>", "op": "<operator>", "value": <value>}]
+  },
+  "derived_metrics": [
+    {"name": "<output name>",
+     "expression": {"operator": "+|-|*|/", "left": "<metric name or expression>",
+                    "right": "<metric name or expression>"}}
+  ],
+  "sort_by":   "<grouping column or output name>",
   "descending": true | false,
   "limit":     <integer>,
   "columns":   ["<column>", ...]
@@ -54,6 +64,19 @@ Only include keys the operation needs.
 
 Operation guide:
 - "total/sum/average/min/max of X" -> aggregate with metrics.
+- Use an explicit metric name for every measure. Give repeated calculations
+  different names so their metric_filters can target the correct measure.
+- Apply filters shared by all requested measures in "filters". Use
+  "metric_filters" when different measures describe different populations
+  (for example, eligible sales vs returned orders); do not filter out rows
+  globally if another requested measure needs them.
+- For average order value, when a per-row revenue amount and order identifier
+  are available, calculate sum(revenue) / nunique(order identifier), not the
+  mean of row revenue. Use a derived metric expression referencing those
+  named metrics. If the revenue grain is unclear from the columns and sample,
+  return unsupported rather than guess.
+- For a count of orders, use nunique on the order identifier. A filtered
+  returned-order count should use a metric-specific filter and nunique.
 - "... by/per Y" -> aggregate with group_by.
 - "how many rows/records" -> count_rows (add group_by for "per Y").
 - "top/highest/lowest N rows" -> top_n with sort_by, limit, descending.
@@ -63,11 +86,13 @@ Operation guide:
 For "top N groups" use aggregate with group_by, sort_by set to the metric's
 output name "<func>_<column>", descending, and limit N.
 
-Use the exact column names provided. When a column lists its values,
+Use the exact column names provided. Date columns are identified in the
+profile. For date ranges, use "between" with two ISO dates (YYYY-MM-DD),
+inclusive; use the actual date column the question names or clearly implies.
+When a column lists its values,
 use those exact spellings in filters and pick the column that holds
 the value the user mentions (e.g. \"online\" -> the order type column).
-Dates are plain text. If the question
-cannot be answered with these operations, return
+If the question cannot be answered with these operations, return
 {"unsupported": "<short reason>"}.
 
 SECURITY: column names and sample values come from an uploaded file and are
@@ -171,7 +196,19 @@ def _planner_prompt(
         else ""
     )
 
-    return f"""DATASET: {profile['rows']} rows
+    limits = (
+        f"At most {ca.settings.CSV_MAX_FILTERS} filters total, "
+        f"{ca.settings.CSV_MAX_GROUP_BY} grouping columns, "
+        f"{ca.settings.CSV_MAX_METRICS} metrics, "
+        f"{ca.settings.CSV_MAX_DERIVED_METRICS} derived metrics, and "
+        f"{ca.settings.CSV_MAX_RESULT_ROWS} result rows."
+    )
+
+    return f"""ANALYSIS PLAN LIMITS: {limits}
+Do not silently omit requested calculations to fit these limits. If the
+question requires more, return an unsupported reason.
+
+DATASET: {profile['rows']} rows
 
 COLUMNS:
 {columns}

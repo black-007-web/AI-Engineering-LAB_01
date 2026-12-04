@@ -81,12 +81,40 @@ function check(result) {
    5. SIGN UP
 ========================================================= */
 
-export async function signUp(email, password) {
+export async function signUp(
+  email,
+  password,
+  fullName,
+  accountType = "personal",
+  companyName = "",
+) {
   const client = requireSupabase();
+  const name = String(fullName || "").trim();
+  const type = String(accountType || "");
+  const organization = String(companyName || "").trim();
+
+  if (!name || name.length > 100) {
+    throw new Error("Enter a name between 1 and 100 characters.");
+  }
+  if (type !== "personal" && type !== "organization") {
+    throw new Error("Choose Personal or Company / organization.");
+  }
+  if (type === "organization" && (!organization || organization.length > 150)) {
+    throw new Error("Enter a company or organization name (up to 150 characters).");
+  }
+
+  const userMetadata = {
+    full_name: name,
+    account_type: type,
+  };
+  if (type === "organization") userMetadata.company_name = organization;
 
   const result = await client.auth.signUp({
     email,
     password,
+    options: {
+      data: userMetadata,
+    },
   });
 
   return check(result);

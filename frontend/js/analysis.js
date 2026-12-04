@@ -6,6 +6,51 @@ import { barChart } from "./k7x-charts.js";
 
 const cell = (v) => (v == null ? "–" : typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : String(v));
 
+function csvText(result) {
+  const quote = (value) => {
+    const text = value == null ? "" : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return [result.columns || [], ...(result.rows || [])]
+    .map((row) => row.map(quote).join(","))
+    .join("\r\n");
+}
+
+function resultActions(result) {
+  const partial = Boolean(result.truncated);
+  const copyLabel = partial ? "Copy shown rows" : "Copy table";
+  const downloadLabel = partial ? "Download shown rows CSV" : "Download CSV";
+  const copy = h("button", { class: "btn ghost sm", type: "button", "aria-label": copyLabel }, copyLabel);
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(csvText(result));
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Copy failed";
+    }
+    setTimeout(() => { copy.textContent = copyLabel; }, 1800);
+  });
+
+  const download = h("button", { class: "btn ghost sm", type: "button", "aria-label": downloadLabel }, downloadLabel);
+  download.addEventListener("click", () => {
+    const filename = String(result.title || "analysis")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "analysis";
+    const blob = new Blob(["\uFEFF", csvText(result)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const suffix = partial ? "-partial" : "";
+    const anchor = h("a", { href: url, download: `${filename}${suffix}.csv`, hidden: "" });
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  });
+
+  return h("div", { class: "analysis-actions", role: "group", "aria-label": "Result export actions" }, copy, download);
+}
+
 /* the computed result as an accessible table */
 export function resultTable(result) {
   const { columns = [], rows = [] } = result;
@@ -19,7 +64,8 @@ export function resultTable(result) {
     h("div", { class: "tbl-wrap", tabindex: "0", role: "region", "aria-label": result.title || "Result table" },
       h("table", {},
         h("thead", {}, h("tr", {}, ...columns.map((c) => h("th", { scope: "col" }, c)))),
-        h("tbody", {}, ...rows.map((r) => h("tr", {}, ...r.map((v, i) => h("td", { class: typeof v === "number" ? "num" : "", "data-col": columns[i] }, cell(v)))))))));
+        h("tbody", {}, ...rows.map((r) => h("tr", {}, ...r.map((v, i) => h("td", { class: typeof v === "number" ? "num" : "", "data-col": columns[i] }, cell(v))))))),
+    resultActions(result));
 }
 
 function saveButton(payload) {

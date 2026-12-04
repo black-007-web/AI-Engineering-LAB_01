@@ -16,6 +16,13 @@ const RENDER = { dashboard: [renderDashboard, "#dash-body"], usage: [renderUsage
 const GROUP = { chat: "Assistant", dashboard: "Analytics", usage: "Analytics", report: "Analytics" };
 const setScreen = (s) => (document.body.dataset.screen = s);
 const text = (sel, v) => ($(sel).textContent = v);
+function userDisplayName(user) {
+  const metadataName = String(
+    user.user_metadata?.full_name || user.user_metadata?.name || "",
+  ).trim();
+  if (metadataName) return metadataName;
+  return String(user.email || "").split("@")[0].replace(/[._+-]+/g, " ").trim() || "there";
+}
 let active = "chat";
 
 /* ---------- session (sign-in lives in login.html: one login for the whole site) ---------- */
@@ -23,7 +30,9 @@ const toLogin = () => location.replace("login.html?auth=signin&next=" + encodeUR
 ["#signout", "#signout-top"].forEach((id) => $(id).addEventListener("click", async () => { try { await signOut(); } finally { location.href = "index.html"; } }));
 onAuth((s) => {
   if (!s) return toLogin();
-  text("#who", s.user.email); text("#avatar", (s.user.email[0] || "?").toUpperCase()); setScreen("app");
+  const name = userDisplayName(s.user);
+  const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase();
+  text("#who", name); text("#welcome-name", name); text("#avatar", initials || "?"); setScreen("app");
 });
 
 /* ---------- routing + mobile drawer ---------- */

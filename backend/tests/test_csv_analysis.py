@@ -11,7 +11,7 @@ os.environ.setdefault(
 import pytest
 from openpyxl import Workbook
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.services import csv_analysis as ca
 from app.services.csv_analysis import CsvAnalysisError
 
@@ -162,6 +162,118 @@ def test_mean_ignores_missing_values_like_pandas(df):
     assert value_of(result, "mean_units") == 6.25
 
 
+def test_conditional_metrics_derived_aov_and_inclusive_date_range():
+    frame = ca.load_csv(
+        b"Date,Region,CustomerType,TotalPrice,Quantity,Returned,OrderID,PaymentMethod\n"
+        b"2024-01-01,North,Retail,30,1,0,100,Online\n"
+        b"2024-01-02,North,Retail,20,2,0,100,Online\n"
+        b"2024-12-31T23:59:59,North,Retail,60,3,1,101,Credit Card\n"
+        b"2025-01-01,North,Retail,999,1,0,102,Online\n"
+        b"2024-06-01,South,Business,100,5,0,200,Credit Card\n"
+    )
+    result = ca.run_query(
+        frame,
+        {
+            "operation": "aggregate",
+            "group_by": ["Region", "CustomerType"],
+            "filters": [
+                {
+                    "column": "Date",
+                    "op": "between",
+                    "value": ["2024-01-01", "2024-12-31"],
+                },
+                {
+                    "column": "PaymentMethod",
+                    "op": "in",
+                    "value": ["Online", "Credit Card"],
+                },
+            ],
+            "metrics": [
+                {"name": "eligible_revenue", "column": "TotalPrice", "func": "sum"},
+                {"name": "eligible_quantity", "column": "Quantity", "func": "sum"},
+                {"name": "eligible_orders", "column": "OrderID", "func": "nunique"},
+                {"name": "returned_orders", "column": "OrderID", "func": "nunique"},
+            ],
+            "metric_filters": {
+                "eligible_revenue": [
+                    {"column": "Returned", "op": "==", "value": 0}
+                ],
+                "eligible_quantity": [
+                    {"column": "Returned", "op": "==", "value": 0}
+                ],
+                "eligible_orders": [
+                    {"column": "Returned", "op": "==", "value": 0}
+                ],
+                "returned_orders": [
+                    {"column": "Returned", "op": "==", "value": 1}
+                ],
+            },
+            "derived_metrics": [
+                {
+                    "name": "average_order_value",
+                    "expression": {
+                        "operator": "/",
+                        "left": "eligible_revenue",
+                        "right": "eligible_orders",
+                    },
+                }
+            ],
+        },
+    )
+    rows = {tuple(row[:2]): row[2:] for row in result["rows"]}
+
+    assert rows[("North", "Retail")] == [50, 3, 1, 1, 50]
+    assert rows[("South", "Business")] == [100, 5, 1, 0, 100]
+    assert result["filtered_rows"] == 4
+    assert result["truncated"] is False
+
+
+def test_oversized_specs_and_result_limits_are_rejected(monkeypatch, df):
+    with pytest.raises(CsvAnalysisError, match="instead of dropping"):
+        ca.run_query(
+            df,
+            {
+                "operation": "aggregate",
+                "metrics": [
+                    {"name": f"metric_{index}", "column": "units", "func": "sum"}
+                    for index in range(settings.CSV_MAX_METRICS + 1)
+                ],
+            },
+        )
+
+    monkeypatch.setattr(settings, "CSV_MAX_RESULT_ROWS", 2)
+    with pytest.raises(CsvAnalysisError, match="row limit"):
+        ca.run_query(
+            df,
+            {
+                "operation": "top_n",
+                "sort_by": "units",
+                "limit": 3,
+            },
+        )
+
+
+def test_derived_metric_rejects_unknown_references(df):
+    with pytest.raises(CsvAnalysisError, match="unknown metric"):
+        ca.run_query(
+            df,
+            {
+                "operation": "aggregate",
+                "metrics": [{"name": "revenue", "column": "price", "func": "sum"}],
+                "derived_metrics": [
+                    {
+                        "name": "aov",
+                        "expression": {
+                            "operator": "/",
+                            "left": "revenue",
+                            "right": "missing_orders",
+                        },
+                    }
+                ],
+            },
+        )
+
+
 def test_top_n(df):
     result = ca.run_query(
         df,
@@ -253,6 +365,18 @@ def test_empty_and_non_utf8_csv_are_rejected():
 
     with pytest.raises(CsvAnalysisError, match="UTF-8"):
         ca.load_csv(b"a\n\xff\xfe\n")
+
+
+def test_analysis_limits_reject_unsafe_configuration():
+    with pytest.raises(ValueError):
+        Settings(
+            SUPABASE_URL="https://example.supabase.co",
+            SUPABASE_PUBLISHABLE_KEY="test",
+            SUPABASE_JWKS_URL=(
+                "https://example.supabase.co/auth/v1/.well-known/jwks.json"
+            ),
+            CSV_MAX_ROWS=1_000_001,
+        )
 
 
 def test_compare_two_datasets_exactly(df):

@@ -1,4 +1,5 @@
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -61,8 +62,13 @@ class Settings(BaseSettings):
     CONVERSATION_HISTORY_LIMIT: int = 12
 
     # CSV intelligence
-    CSV_MAX_ROWS: int = 200_000
-    CSV_MAX_RESULT_ROWS: int = 200
+    CSV_MAX_ROWS: int = Field(default=200_000, ge=1, le=1_000_000)
+    CSV_MAX_RESULT_ROWS: int = Field(default=1_000, ge=1, le=10_000)
+    CSV_MAX_FILTERS: int = Field(default=12, ge=1, le=64)
+    CSV_MAX_GROUP_BY: int = Field(default=4, ge=1, le=8)
+    CSV_MAX_METRICS: int = Field(default=12, ge=1, le=64)
+    CSV_MAX_DERIVED_METRICS: int = Field(default=8, ge=0, le=32)
+    CSV_MAX_TABLE_COLUMNS: int = Field(default=20, ge=1, le=100)
 
     # Ollama
     OLLAMA_BASE_URL: str = "http://localhost:11434"
