@@ -1,5 +1,6 @@
 import asyncio
 import os
+from io import BytesIO
 
 os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
 os.environ.setdefault("SUPABASE_PUBLISHABLE_KEY", "test")
@@ -11,6 +12,7 @@ os.environ.setdefault(
 import json
 
 import pytest
+from openpyxl import Workbook
 
 from app.services import csv_analysis as ca
 from app.services import csv_service as cs
@@ -29,24 +31,40 @@ DOCS = [
      "storage_path": "u/d1.csv"},
 ]
 
+XLSX_DOC = {
+    "id": "xlsx1",
+    "original_filename": "monthly_sales.xlsx",
+    "title": "monthly_sales.xlsx",
+    "storage_path": "u/monthly_sales.xlsx",
+}
+
 
 def test_newest_csv_is_default():
-    assert [d["id"] for d in cs.select_csv_documents("total units?", DOCS)] \
+    assert [d["id"] for d in cs.select_spreadsheet_documents("total units?", DOCS)] \
         == ["d2"]
 
 
 def test_filename_in_question_wins():
-    picked = cs.select_csv_documents("total units in jan_sales", DOCS)
+    picked = cs.select_spreadsheet_documents("total units in jan_sales", DOCS)
     assert [d["id"] for d in picked] == ["d1"]
 
 
 def test_comparison_uses_two_newest():
-    picked = cs.select_csv_documents("compare these two datasets", DOCS)
+    picked = cs.select_spreadsheet_documents("compare these two datasets", DOCS)
     assert [d["id"] for d in picked] == ["d2", "d1"]
 
 
 def test_no_documents():
-    assert cs.select_csv_documents("anything", []) == []
+    assert cs.select_spreadsheet_documents("anything", []) == []
+
+
+def test_xlsx_filename_is_selected():
+    picked = cs.select_spreadsheet_documents(
+        "calculate total units in monthly_sales",
+        [XLSX_DOC],
+    )
+
+    assert picked == [XLSX_DOC]
 
 
 def install(monkeypatch, replies):
@@ -69,7 +87,7 @@ def install(monkeypatch, replies):
 
         return {"answer": reply, "provider": "groq", "model": "fake"}
 
-    monkeypatch.setattr(cs, "list_ready_csv_documents", fake_list)
+    monkeypatch.setattr(cs, "list_ready_spreadsheet_documents", fake_list)
     monkeypatch.setattr(cs, "download_from_storage", fake_download)
     monkeypatch.setattr(cs, "generate_answer", fake_generate)
 
@@ -94,6 +112,59 @@ def test_pandas_computes_and_llm_only_explains(monkeypatch):
     assert outcome["result"]["rows"] == [["North", 15], ["South", 10]]
     assert outcome["answer"] == "North leads with 15 units."
     assert outcome["explained_by_llm"] is True
+
+
+def test_xlsx_upload_can_be_analyzed_with_the_same_pandas_flow(monkeypatch):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["region", "units"])
+    sheet.append(["North", 10])
+    sheet.append(["South", 5])
+    content = BytesIO()
+    workbook.save(content)
+    workbook.close()
+    replies = [
+        json.dumps(
+            {
+                "operation": "aggregate",
+                "metrics": [{"column": "units", "func": "sum"}],
+            }
+        ),
+        "The workbook contains 15 units.",
+    ]
+
+    async def get_document_file_info(_document_id, _token):
+        return {
+            **XLSX_DOC,
+            "status": "ready",
+        }
+
+    async def download(_token, _path, max_bytes=0):
+        return content.getvalue()
+
+    async def generate_answer(*_args, **_kwargs):
+        return {
+            "answer": replies.pop(0),
+            "provider": "groq",
+            "model": "fake",
+        }
+
+    monkeypatch.setattr(cs, "get_document_file_info", get_document_file_info)
+    monkeypatch.setattr(cs, "download_from_storage", download)
+    monkeypatch.setattr(cs, "generate_answer", generate_answer)
+
+    outcome = asyncio.run(
+        cs.analyze_csv(
+            "calculate total units",
+            "token",
+            document_ids=[XLSX_DOC["id"]],
+        )
+    )
+
+    assert outcome["result"]["rows"] == [[15]]
+    assert outcome["datasets"] == [
+        {"document_id": "xlsx1", "title": "monthly_sales.xlsx"}
+    ]
 
 
 def test_llm_outage_during_explanation_keeps_exact_numbers(monkeypatch):
@@ -153,7 +224,7 @@ def test_no_csv_available(monkeypatch):
     async def none(_token):
         return []
 
-    monkeypatch.setattr(cs, "list_ready_csv_documents", none)
+    monkeypatch.setattr(cs, "list_ready_spreadsheet_documents", none)
 
     with pytest.raises(ValueError, match="No CSV"):
         run()

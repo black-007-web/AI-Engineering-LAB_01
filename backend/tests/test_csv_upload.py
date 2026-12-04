@@ -1,10 +1,11 @@
 import asyncio
 from io import BytesIO
 
+from openpyxl import Workbook
 from starlette.datastructures import Headers, UploadFile
 
 from app.api.routes import documents
-from app.services.document_extraction import extract_csv
+from app.services.document_extraction import extract_csv, extract_xlsx
 from app.services.file_validation import validate_document
 
 
@@ -64,4 +65,27 @@ def test_csv_validator_and_extractor_accept_the_uploaded_format():
 
     assert pages[0]["metadata"]["source_type"] == "csv"
     assert pages[0]["metadata"]["columns"] == ["product", "units"]
+    assert "product: widget" in pages[0]["text"]
+
+
+def test_xlsx_validator_and_extractor_accept_workbooks():
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "Sales"
+    worksheet.append(["product", "units"])
+    worksheet.append(["widget", 3])
+    content_stream = BytesIO()
+    workbook.save(content_stream)
+    workbook.close()
+    content = content_stream.getvalue()
+
+    assert validate_document(
+        "sales.xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        content,
+    ) == ".xlsx"
+    pages = extract_xlsx(content)
+
+    assert pages[0]["metadata"]["source_type"] == "xlsx"
+    assert pages[0]["metadata"]["sheet_name"] == "Sales"
     assert "product: widget" in pages[0]["text"]

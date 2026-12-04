@@ -1,18 +1,21 @@
 """
-Deterministic CSV analysis.
+Deterministic spreadsheet analysis.
 
-Every number K7X reports about a CSV comes from here, computed by pandas
-over the COMPLETE dataset. The LLM only chooses an operation (as a JSON
-spec validated below) and later explains the computed result; it never
-calculates anything itself and no model-written code is ever executed.
+Every number K7X reports about a CSV or XLSX file comes from here,
+computed by pandas over the complete dataset. The LLM only chooses an
+operation (as a JSON spec validated below) and later explains the result;
+it never calculates anything itself and no model-written code is executed.
 """
 
 import io
 import json
 import re
+from pathlib import Path
 from typing import Any
+from zipfile import BadZipFile
 
 import pandas as pd
+from openpyxl.utils.exceptions import InvalidFileException
 
 from app.core.config import settings
 
@@ -82,6 +85,22 @@ def _to_numeric_if_mostly_numeric(series: pd.Series) -> pd.Series:
     return result
 
 
+def _normalize_frame(df: pd.DataFrame) -> pd.DataFrame:
+    df.columns = [
+        str(name).strip() or f"Column {index + 1}"
+        for index, name in enumerate(df.columns)
+    ]
+
+    df = df.apply(lambda column: column.str.strip())
+    df = df.replace("", pd.NA)
+    df = df.dropna(how="all")
+
+    for name in df.columns:
+        df[name] = _to_numeric_if_mostly_numeric(df[name])
+
+    return df.reset_index(drop=True)
+
+
 def load_csv(content: bytes) -> pd.DataFrame:
     """Parse a CSV into a DataFrame, inferring numeric columns."""
 
@@ -102,28 +121,82 @@ def load_csv(content: bytes) -> pd.DataFrame:
         raise CsvAnalysisError("The CSV could not be parsed.") from exc
 
     if len(df) > settings.CSV_MAX_ROWS:
-        # Refuse instead of silently analysing a partial dataset.
         raise CsvAnalysisError(
             f"The CSV has more than {settings.CSV_MAX_ROWS:,} rows, "
             "which is above the analysis limit."
         )
 
-    df.columns = [
-        str(name).strip() or f"Column {index + 1}"
-        for index, name in enumerate(df.columns)
-    ]
-
-    df = df.apply(lambda column: column.str.strip())
-    df = df.replace("", pd.NA)
-    df = df.dropna(how="all")
-
+    df = _normalize_frame(df)
     if df.empty:
         raise CsvAnalysisError("The CSV contains no data rows.")
 
-    for name in df.columns:
-        df[name] = _to_numeric_if_mostly_numeric(df[name])
+    return df
 
-    return df.reset_index(drop=True)
+
+def load_xlsx(content: bytes) -> pd.DataFrame:
+    """Load workbook sheets with matching headers as one dataset."""
+
+    try:
+        sheets = pd.read_excel(
+            io.BytesIO(content),
+            sheet_name=None,
+            dtype=str,
+            keep_default_na=False,
+            nrows=settings.CSV_MAX_ROWS + 1,
+        )
+    except (BadZipFile, InvalidFileException, OSError, ValueError) as exc:
+        raise CsvAnalysisError("The XLSX workbook could not be parsed.") from exc
+
+    frames = []
+    expected_columns = None
+    total_rows = 0
+
+    for sheet_name, sheet in sheets.items():
+        if len(sheet) > settings.CSV_MAX_ROWS:
+            raise CsvAnalysisError(
+                f"Worksheet '{sheet_name}' has more than "
+                f"{settings.CSV_MAX_ROWS:,} rows, which is above the "
+                "analysis limit."
+            )
+
+        sheet = _normalize_frame(sheet)
+        if sheet.empty:
+            continue
+
+        columns = list(sheet.columns)
+        if expected_columns is None:
+            expected_columns = columns
+        elif columns != expected_columns:
+            raise CsvAnalysisError(
+                "All non-empty XLSX worksheets must have the same column "
+                "headers to analyze the workbook as one dataset."
+            )
+
+        total_rows += len(sheet)
+        if total_rows > settings.CSV_MAX_ROWS:
+            raise CsvAnalysisError(
+                f"The XLSX workbook has more than "
+                f"{settings.CSV_MAX_ROWS:,} combined data rows, "
+                "which is above the analysis limit."
+            )
+
+        frames.append(sheet)
+
+    if not frames:
+        raise CsvAnalysisError("The XLSX workbook contains no data rows.")
+
+    return pd.concat(frames, ignore_index=True)
+
+
+def load_dataset(content: bytes, filename: str) -> pd.DataFrame:
+    """Load a supported spreadsheet file for exact analysis."""
+
+    extension = Path(filename).suffix.lower()
+    if extension == ".csv":
+        return load_csv(content)
+    if extension == ".xlsx":
+        return load_xlsx(content)
+    raise CsvAnalysisError("Only CSV and XLSX files can be analyzed.")
 
 
 def is_numeric(df: pd.DataFrame, column: str) -> bool:
@@ -675,7 +748,7 @@ def compare_datasets(
     name_b: str,
     df_b: pd.DataFrame,
 ) -> dict:
-    """Side-by-side exact comparison of two CSV datasets."""
+    """Side-by-side exact comparison of two spreadsheet datasets."""
 
     only_a = [c for c in df_a.columns if c not in df_b.columns]
     only_b = [c for c in df_b.columns if c not in df_a.columns]

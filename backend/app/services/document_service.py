@@ -102,11 +102,11 @@ async def get_document_file_info(
     return documents[0] if documents else None
 
 
-async def list_ready_csv_documents(
+async def list_ready_spreadsheet_documents(
     access_token: str,
     limit: int = 20,
 ) -> list[dict]:
-    """The user's processed CSV documents, newest first."""
+    """The user's processed CSV and XLSX documents, newest first."""
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
@@ -118,7 +118,10 @@ async def list_ready_csv_documents(
                     "storage_path,mime_type,created_at"
                 ),
                 "status": "eq.ready",
-                "original_filename": "ilike.*.csv",
+                "or": (
+                    "(original_filename.ilike.*.csv,"
+                    "original_filename.ilike.*.xlsx)"
+                ),
                 "order": "created_at.desc",
                 "limit": str(max(1, min(limit, 50))),
             },

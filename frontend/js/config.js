@@ -17,7 +17,7 @@ export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4zceOiEW4bIGn5dhCAESog_4
 
 // Client-side hints only (the backend is the source of truth). Match them to your backend validation.
 // Must match backend/app/services/file_validation.py. (.md is not accepted by the backend.)
-export const ACCEPTED_EXTENSIONS = [".pdf", ".txt", ".docx", ".csv", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"];
+export const ACCEPTED_EXTENSIONS = [".pdf", ".txt", ".docx", ".csv", ".xlsx", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"];
 // Files that can be attached to a chat message for visual analysis or OCR.
 export const CHAT_IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".pdf"];
 export const MAX_UPLOAD_MB = 10;

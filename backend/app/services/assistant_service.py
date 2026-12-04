@@ -25,7 +25,7 @@ from app.services.csv_analysis import CsvAnalysisError, CsvPlanningError
 from app.services.csv_service import analyze_csv
 from app.services.document_service import (
     get_document_file_info,
-    list_ready_csv_documents,
+    list_ready_spreadsheet_documents,
 )
 from app.services.rag_service import answer_question
 from app.services.request_router import (
@@ -150,7 +150,7 @@ async def _has_csv(
     question: str,
     document_id: str | None,
 ) -> bool:
-    """Is this a calculation question that has a CSV to run against?"""
+    """Is this a calculation question that has a spreadsheet to run against?"""
 
     try:
         if document_id:
@@ -160,11 +160,13 @@ async def _has_csv(
                 info
                 and str(info.get("original_filename") or "")
                 .lower()
-                .endswith(".csv")
+                .endswith((".csv", ".xlsx"))
             )
 
         if looks_like_calculation(question):
-            return bool(await list_ready_csv_documents(access_token, 1))
+            return bool(
+                await list_ready_spreadsheet_documents(access_token, 1)
+            )
 
     except Exception:
         logger.exception("CSV lookup failed; continuing without CSV")

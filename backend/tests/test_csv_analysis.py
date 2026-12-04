@@ -1,4 +1,5 @@
 import os
+from io import BytesIO
 
 os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
 os.environ.setdefault("SUPABASE_PUBLISHABLE_KEY", "test")
@@ -8,6 +9,7 @@ os.environ.setdefault(
 )
 
 import pytest
+from openpyxl import Workbook
 
 from app.core.config import settings
 from app.services import csv_analysis as ca
@@ -33,6 +35,21 @@ def value_of(result, column):
     return result["rows"][0][result["columns"].index(column)]
 
 
+def make_xlsx(sheets):
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+
+    for sheet_name, rows in sheets:
+        worksheet = workbook.create_sheet(sheet_name)
+        for row in rows:
+            worksheet.append(row)
+
+    content = BytesIO()
+    workbook.save(content)
+    workbook.close()
+    return content.getvalue()
+
+
 def test_numeric_columns_are_inferred_and_ids_stay_text():
     frame = ca.load_csv(
         b"id,amount,note\n007,\"1,200\",a\n008,\"$300\",b\n"
@@ -42,6 +59,49 @@ def test_numeric_columns_are_inferred_and_ids_stay_text():
     assert frame["amount"].sum() == 1500
     assert not ca.is_numeric(frame, "id")
     assert list(frame["id"]) == ["007", "008"]
+
+
+def test_xlsx_sheets_with_matching_headers_are_combined():
+    content = make_xlsx(
+        [
+            ("January", [["region", "units"], ["North", 10]]),
+            ("February", [["region", "units"], ["North", 5], ["South", 7]]),
+        ]
+    )
+
+    frame = ca.load_xlsx(content)
+    result = ca.run_query(
+        frame,
+        {"operation": "aggregate", "metrics": [{"column": "units", "func": "sum"}]},
+    )
+
+    assert frame["region"].tolist() == ["North", "North", "South"]
+    assert value_of(result, "sum_units") == 22
+
+
+def test_xlsx_sheets_with_different_headers_fail_clearly():
+    content = make_xlsx(
+        [
+            ("Sales", [["region", "units"], ["North", 10]]),
+            ("Returns", [["region", "returns"], ["North", 2]]),
+        ]
+    )
+
+    with pytest.raises(CsvAnalysisError, match="same column headers"):
+        ca.load_xlsx(content)
+
+
+def test_load_dataset_chooses_xlsx_from_filename():
+    content = make_xlsx([("Sales", [["units"], [10]])])
+
+    frame = ca.load_dataset(content, "sales.XLSX")
+
+    assert frame["units"].tolist() == [10]
+
+
+def test_invalid_xlsx_is_rejected():
+    with pytest.raises(CsvAnalysisError, match="could not be parsed"):
+        ca.load_xlsx(b"not an Excel workbook")
 
 
 def test_exact_total_over_the_whole_dataset(df):
