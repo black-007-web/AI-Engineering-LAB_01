@@ -59,13 +59,49 @@ export function resultTable(result) {
     : result.filtered_rows != null && result.total_rows != null
       ? `${result.filtered_rows.toLocaleString()} of ${result.total_rows.toLocaleString()} rows used.`
       : "";
-  return h("figure", { class: "chart tbl" },
-    h("figcaption", {}, result.title || "Result", note ? h("span", { class: "dim" }, note) : null),
-    h("div", { class: "tbl-wrap", tabindex: "0", role: "region", "aria-label": result.title || "Result table" },
-      h("table", {},
-        h("thead", {}, h("tr", {}, ...columns.map((c) => h("th", { scope: "col" }, c)))),
-        h("tbody", {}, ...rows.map((r) => h("tr", {}, ...r.map((v, i) => h("td", { class: typeof v === "number" ? "num" : "", "data-col": columns[i] }, cell(v))))))),
-    resultActions(result));
+  const caption = h(
+    "figcaption",
+    {},
+    result.title || "Result",
+    note ? h("span", { class: "dim" }, note) : null,
+  );
+  const head = h(
+    "thead",
+    {},
+    h("tr", {}, ...columns.map((column) => h("th", { scope: "col" }, column))),
+  );
+  const body = h(
+    "tbody",
+    {},
+    ...rows.map((row) =>
+      h(
+        "tr",
+        {},
+        ...row.map((value, index) =>
+          h(
+            "td",
+            {
+              class: typeof value === "number" ? "num" : "",
+              "data-col": columns[index],
+            },
+            cell(value),
+          ),
+        ),
+      ),
+    ),
+  );
+  const table = h("table", {}, head, body);
+  const wrapper = h(
+    "div",
+    {
+      class: "tbl-wrap",
+      tabindex: "0",
+      role: "region",
+      "aria-label": result.title || "Result table",
+    },
+    table,
+  );
+  return h("figure", { class: "chart tbl" }, caption, wrapper, resultActions(result));
 }
 
 function saveButton(payload) {
