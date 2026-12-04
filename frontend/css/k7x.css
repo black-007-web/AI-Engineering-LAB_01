@@ -434,3 +434,42 @@ h2{font-weight:500;letter-spacing:-.03em}
 .jump{position:absolute;left:50%;bottom:calc(100% + 14px);translate:-50% 0;z-index:6;padding:8px 16px;border:1px solid var(--border);border-radius:99px;background:var(--card);color:var(--fg);font:500 .84rem "Inter",sans-serif;cursor:pointer;box-shadow:0 12px 30px -10px rgba(0,0,0,.7);animation:wordin .45s cubic-bezier(.16,1,.3,1) both}
 .jump[hidden]{display:none}
 .jump:hover{border-color:var(--fg)}
+
+/* ---------- assistant: attachments, analysis results, saved analyses ---------- */
+.head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.composer .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;margin:10px 14px 0;padding:4px 6px 4px 12px;border:1px solid var(--border);border-radius:999px;background:var(--secondary);font-size:.82rem}
+.composer .chip[hidden]{display:none}
+.chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.composer-actions{display:flex;align-items:center;gap:4px}
+.fb-btn.attach{width:36px;height:36px}
+.att{display:inline-block;text-align:right}
+.analysis{display:flex;flex-direction:column;gap:14px;margin-top:14px;text-align:left}
+.analysis .note{margin:0;font-size:.88rem;color:var(--muted)}
+.analysis .note b{color:var(--fg);font-weight:600}
+.tbl{margin:0}
+.tbl figcaption{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-weight:600;margin-bottom:8px}
+.tbl-wrap{overflow:auto;max-height:360px;border:1px solid var(--border);border-radius:12px}
+.tbl table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border)}
+.tbl th{position:sticky;top:0;background:var(--card);font-weight:600}
+.tbl td.num{text-align:right}
+.tbl tr:last-child td{border-bottom:0}
+.hbars .hb-list{display:flex;flex-direction:column;gap:8px}
+.hb-row{display:grid;grid-template-columns:minmax(70px,26%) 1fr auto;gap:10px;align-items:center;font-size:.84rem}
+.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-track{height:10px;border-radius:999px;background:var(--secondary);overflow:hidden}
+.hb-fill{display:block;height:100%;width:var(--w);border-radius:999px;background:var(--fg);animation:hbin .7s var(--ease) both;animation-delay:calc(var(--i)*35ms);transform-origin:left}
+.hb-v{font-weight:600;font-variant-numeric:tabular-nums}
+@keyframes hbin{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.hb-fill{animation:none}}
+.fb-btn.save{width:auto;padding:0 12px;font-size:.8rem}
+.saved-dialog{width:min(640px,calc(100vw - 32px));max-height:85vh;overflow:auto;padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--bg);color:var(--fg)}
+.saved-dialog::backdrop{background:rgba(0,0,0,.55)}
+.saved-head{display:flex;justify-content:space-between;align-items:center}
+.saved-head h3{margin:0}
+.saved-list{list-style:none;margin:14px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.saved-item{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.saved-item .btn{flex:1;text-align:left;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis}
+.saved-view{display:flex;flex-direction:column;gap:12px}
+.history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+.history-item .history-open{flex:1;justify-content:flex-start;text-align:left}

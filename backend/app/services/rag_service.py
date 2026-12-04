@@ -4,6 +4,7 @@ from typing import Any
 
 from app.llm.service import generate_answer
 from app.services.context_builder import build_context
+from app.services.conversation_service import contextualize_query
 from app.services.citation_service import validate_citations
 from app.services.retrieval import retrieve_chunks
 from app.services.evidence_validator import validate_answer_evidence
@@ -182,7 +183,14 @@ async def answer_question(
     provider_name: str | None = None,
     top_k: int = 10,
     include_debug: bool = False,
+    history: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
+    """
+    history: earlier conversation turns (oldest first). They let a short
+    follow-up such as "what about its cost?" retrieve with the right
+    subject, and give the model the conversation for context. Answers are
+    still grounded only in the retrieved document evidence.
+    """
 
     total_start = time.perf_counter()
     timings: dict[str, int] = {}
@@ -202,7 +210,7 @@ async def answer_question(
     stage_start = time.perf_counter()
 
     retrieved_chunks = await retrieve_chunks(
-        question=question,
+        question=contextualize_query(question, history),
         access_token=access_token,
         document_id=document_id,
         top_k=max(1, min(int(top_k), 20)),
@@ -279,6 +287,7 @@ Distinguish proposed systems from already implemented systems.
         prompt=prompt,
         provider_name=provider_name,
         system_prompt=RAG_SYSTEM_PROMPT,
+        messages=history or None,
     )
 
     timings["generation_ms"] = round(

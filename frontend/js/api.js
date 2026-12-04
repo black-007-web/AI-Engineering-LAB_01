@@ -100,6 +100,22 @@ export async function api(path, { method = "GET", json, auth = true, track = tru
   return data;
 }
 
+/* ---- multipart POST with a file and text fields (chat image attachments) ---- */
+export async function postForm(path, fields, file) {
+  const headers = { Accept: "application/json", Authorization: "Bearer " + (await need()) };
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) if (v != null && v !== "") fd.append(k, v);
+  fd.append("file", file); // browser sets the multipart boundary itself
+  const t0 = performance.now();
+  let res;
+  try { res = await fetch(API_BASE_URL + path, { method: "POST", headers, body: fd }); }
+  catch { record(false); throw new ApiError(NET(), 0); }
+  const data = parse(await res.text());
+  record(res.ok, performance.now() - t0);
+  if (!res.ok) throw new ApiError(detail(data, res.status), res.status, data);
+  return data;
+}
+
 /* ---- multipart upload (XHR only so we can report real upload progress) ---- */
 export async function upload(path, file, onProgress) {
   const token = await need();

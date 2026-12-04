@@ -2,6 +2,7 @@ import time
 import httpx
 
 from app.core.config import settings
+from app.llm.base import build_chat_messages
 
 
 class OllamaProvider:
@@ -13,25 +14,25 @@ class OllamaProvider:
     async def generate(
         self,
         prompt: str,
-        system_prompt: str | None = None
+        system_prompt: str | None = None,
+        messages: list[dict] | None = None,
+        images: list[dict] | None = None,
     ) -> dict:
 
-        messages = []
+        if images:
+            raise RuntimeError(
+                "Ollama text provider does not accept image input."
+            )
 
-        if system_prompt:
-            messages.append({
-                "role": "system",
-                "content": system_prompt
-            })
-
-        messages.append({
-            "role": "user",
-            "content": prompt
-        })
+        chat_messages = build_chat_messages(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            messages=messages,
+        )
 
         payload = {
             "model": self.model,
-            "messages": messages,
+            "messages": chat_messages,
             "stream": False,
             "options": {
                 "temperature": 0.2,

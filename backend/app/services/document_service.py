@@ -72,3 +72,58 @@ async def get_document_chunks(
         chunks = response.json()
 
     return chunks
+
+
+async def get_document_file_info(
+    document_id: str,
+    access_token: str,
+) -> dict | None:
+    """
+    Storage details for one document (RLS limits this to the owner).
+    """
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.get(
+            f"{settings.SUPABASE_URL}/rest/v1/documents",
+            headers=get_headers(access_token),
+            params={
+                "select": (
+                    "id,title,status,original_filename,"
+                    "storage_path,mime_type,created_at"
+                ),
+                "id": f"eq.{document_id}",
+                "limit": "1",
+            },
+        )
+
+        response.raise_for_status()
+        documents = response.json()
+
+    return documents[0] if documents else None
+
+
+async def list_ready_csv_documents(
+    access_token: str,
+    limit: int = 20,
+) -> list[dict]:
+    """The user's processed CSV documents, newest first."""
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.get(
+            f"{settings.SUPABASE_URL}/rest/v1/documents",
+            headers=get_headers(access_token),
+            params={
+                "select": (
+                    "id,title,status,original_filename,"
+                    "storage_path,mime_type,created_at"
+                ),
+                "status": "eq.ready",
+                "original_filename": "ilike.*.csv",
+                "order": "created_at.desc",
+                "limit": str(max(1, min(limit, 50))),
+            },
+        )
+
+        response.raise_for_status()
+
+        return response.json()

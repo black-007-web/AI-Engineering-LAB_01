@@ -86,7 +86,7 @@ function net(host, rgb) {
 function revealAnswer(li) {
   const b = $(".bubble", li); if (!b || RM || b.classList.contains("dots")) return;
   const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), nodes = []; let n;
-  while ((n = walk.nextNode())) if (n.nodeValue.trim()) nodes.push(n);
+  while ((n = walk.nextNode())) if (n.nodeValue.trim() && !n.parentElement?.closest(".analysis")) nodes.push(n); // exact results (tables, charts) appear at once, not word by word
   let i = 0;
   nodes.forEach((t) => { const f = document.createDocumentFragment();
     t.nodeValue.split(/(\s+)/).forEach((w) => { if (!w) return; if (/^\s+$/.test(w)) return f.append(w);

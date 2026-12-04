@@ -52,6 +52,7 @@
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.5 7.5A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4-.9M9.9 10a3 3 0 0 0 4.1 4.1"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
 </defs></svg>
 <a class="skip" href="#main">Skip to content</a>
@@ -105,7 +106,9 @@
       <section class="view chat-page" id="view-chat">
         <div class="page-head between">
           <div><h2 tabindex="-1">K7X.AI</h2><p class="sub">Your helping hand. Ask a question and get an answer from our knowledge base.</p></div>
-          <button id="chat-new" class="btn ghost sm" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button>
+          <div class="head-actions"><button id="conversations-open" class="btn ghost sm" type="button">History</button>
+          <button id="saved-open" class="btn ghost sm" type="button">Saved analyses</button>
+          <button id="chat-new" class="btn ghost sm" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button></div>
         </div>
         <div class="thread">
           <div id="chat-empty" class="hero-empty">
@@ -124,8 +127,11 @@
         <form id="chat-form" class="composer">
           <button id="chat-jump" class="jump" type="button" hidden>&darr; New messages</button>
           <label class="sr" for="chat-input">Your message</label>
-          <textarea id="chat-input" rows="1" placeholder="Ask K7X.AI anything" required></textarea>
+          <span id="chat-chip" class="chip" hidden></span>
+          <textarea id="chat-input" rows="1" placeholder="Ask K7X.AI anything"></textarea>
+          <input id="chat-file" type="file" hidden>
           <div class="composer-actions">
+            <button id="chat-attach" class="fb-btn attach" type="button" aria-label="Attach an image or PDF" title="Attach an image or PDF"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg></button>
             <button id="chat-send" class="btn send" type="submit" aria-label="Send"><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg><span class="sr">Send</span></button>
           </div>
         </form>
@@ -166,6 +172,19 @@
   </div>
 </dialog>
 
+<dialog id="saved-dialog" class="saved-dialog" aria-labelledby="saved-title">
+  <div class="saved-head"><h3 id="saved-title">Saved analyses</h3><button id="saved-close" class="icon-btn" type="button" aria-label="Close">&times;</button></div>
+  <p id="saved-msg" class="msg" hidden></p>
+  <ul id="saved-list" class="saved-list"></ul>
+  <div id="saved-view" class="saved-view"></div>
+</dialog>
+
+<dialog id="conversations-dialog" class="saved-dialog" aria-labelledby="conversations-title">
+  <div class="saved-head"><h3 id="conversations-title">Conversation history</h3><button id="conversations-close" class="icon-btn" type="button" aria-label="Close">&times;</button></div>
+  <p id="conversations-msg" class="msg" hidden></p>
+  <ul id="conversations-list" class="saved-list"></ul>
+</dialog>
+
 <dialog id="rag-limit-dialog" class="limit-dialog" aria-labelledby="rag-limit-title">
   <form method="dialog">
     <button class="icon-btn limit-close" aria-label="Close">&times;</button>
@@ -174,10 +193,10 @@
     <span class="limit-icon" aria-hidden="true">
       <svg class="ic"><use href="#i-sparkle"/></svg>
     </span>
-    <p class="limit-eyebrow">Daily message limit reached</p>
-    <h2 id="rag-limit-title">You have used all 15 messages</h2>
-    <p class="limit-copy">
-      Your daily K7X.AI message limit has been reached. Please come back after 00:00 UTC.
+    <p class="limit-eyebrow">Daily service limit reached</p>
+    <h2 id="rag-limit-title">Daily limit reached</h2>
+    <p id="rag-limit-copy" class="limit-copy">
+      This service's daily limit has been reached. Please come back after 00:00 UTC.
     </p>
     <p class="limit-contact">
       To request more access, contact

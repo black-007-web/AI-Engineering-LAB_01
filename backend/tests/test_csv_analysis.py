@@ -1,0 +1,220 @@
+import os
+
+os.environ.setdefault("SUPABASE_URL", "https://example.supabase.co")
+os.environ.setdefault("SUPABASE_PUBLISHABLE_KEY", "test")
+os.environ.setdefault(
+    "SUPABASE_JWKS_URL",
+    "https://example.supabase.co/auth/v1/.well-known/jwks.json",
+)
+
+import pytest
+
+from app.core.config import settings
+from app.services import csv_analysis as ca
+from app.services.csv_analysis import CsvAnalysisError
+
+
+SALES = (
+    b"region,product,units,price\n"
+    b"North,A,10,2.5\n"
+    b"North,B,5,4\n"
+    b"South,A,7,2.5\n"
+    b"South,B,3,4\n"
+    b"East,A,,2.5\n"
+)
+
+
+@pytest.fixture
+def df():
+    return ca.load_csv(SALES)
+
+
+def value_of(result, column):
+    return result["rows"][0][result["columns"].index(column)]
+
+
+def test_numeric_columns_are_inferred_and_ids_stay_text():
+    frame = ca.load_csv(
+        b"id,amount,note\n007,\"1,200\",a\n008,\"$300\",b\n"
+    )
+
+    assert ca.is_numeric(frame, "amount")
+    assert frame["amount"].sum() == 1500
+    assert not ca.is_numeric(frame, "id")
+    assert list(frame["id"]) == ["007", "008"]
+
+
+def test_exact_total_over_the_whole_dataset(df):
+    result = ca.run_query(
+        df,
+        {"operation": "aggregate",
+         "metrics": [{"column": "units", "func": "sum"}]},
+    )
+
+    assert value_of(result, "sum_units") == 25
+    assert result["total_rows"] == 5
+
+
+def test_group_by_totals_are_sorted_and_not_truncated(df):
+    result = ca.run_query(
+        df,
+        {"operation": "aggregate",
+         "group_by": ["region"],
+         "metrics": [{"column": "units", "func": "sum"}]},
+    )
+
+    assert result["rows"] == [["North", 15], ["South", 10], ["East", 0]]
+    assert result["truncated"] is False
+    assert result["chart"]["labels"] == ["North", "South", "East"]
+    assert result["chart"]["values"] == [15, 10, 0]
+
+
+def test_text_filter_is_case_insensitive(df):
+    result = ca.run_query(
+        df,
+        {"operation": "count_rows",
+         "filters": [{"column": "REGION", "op": "==", "value": "north"}]},
+    )
+
+    assert value_of(result, "row_count") == 2
+    assert result["filtered_rows"] == 2
+    assert result["total_rows"] == 5
+
+
+def test_numeric_filter_is_strict(df):
+    result = ca.run_query(
+        df,
+        {"operation": "count_rows",
+         "filters": [{"column": "units", "op": ">", "value": 5}]},
+    )
+
+    # 10 and 7 qualify; 5 does not; the blank row never matches.
+    assert value_of(result, "row_count") == 2
+
+
+def test_mean_ignores_missing_values_like_pandas(df):
+    result = ca.run_query(
+        df,
+        {"operation": "aggregate",
+         "metrics": [{"column": "units", "func": "mean"}]},
+    )
+
+    assert value_of(result, "mean_units") == 6.25
+
+
+def test_top_n(df):
+    result = ca.run_query(
+        df,
+        {"operation": "top_n", "sort_by": "units", "limit": 2,
+         "columns": ["region", "units"]},
+    )
+
+    assert result["columns"] == ["region", "units"]
+    assert result["rows"] == [["North", 10], ["South", 7]]
+    assert result["row_count"] == 5
+    assert result["truncated"] is True
+
+
+def test_value_counts(df):
+    result = ca.run_query(
+        df, {"operation": "value_counts", "columns": ["product"]}
+    )
+
+    assert result["rows"][0] == ["A", 3]
+    assert result["rows"][1] == ["B", 2]
+
+
+def test_describe_and_correlation(df):
+    described = ca.run_query(df, {"operation": "describe"})
+    assert {row[0] for row in described["rows"]} == {"units", "price"}
+
+    corr = ca.run_query(
+        df, {"operation": "correlation", "columns": ["units", "price"]}
+    )
+    assert corr["columns"] == ["column", "units", "price"]
+
+
+def test_unknown_column_error_lists_available_columns(df):
+    with pytest.raises(CsvAnalysisError, match="Available columns"):
+        ca.run_query(
+            df,
+            {"operation": "aggregate",
+             "metrics": [{"column": "revenue", "func": "sum"}]},
+        )
+
+
+def test_numeric_function_on_text_column_is_rejected(df):
+    with pytest.raises(CsvAnalysisError, match="numeric"):
+        ca.run_query(
+            df,
+            {"operation": "aggregate",
+             "metrics": [{"column": "region", "func": "sum"}]},
+        )
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        {"operation": "__import__('os').system('x')"},
+        {"operation": "aggregate", "metrics": [{"column": "units",
+                                                 "func": "eval"}]},
+        {"operation": "count_rows",
+         "filters": [{"column": "units", "op": "like", "value": "1"}]},
+        "not a dict",
+    ],
+)
+def test_malicious_or_invalid_specs_are_rejected(df, spec):
+    with pytest.raises(CsvAnalysisError):
+        ca.run_query(df, spec)
+
+
+def test_query_does_not_modify_the_dataframe(df):
+    before = df.copy()
+
+    ca.run_query(
+        df,
+        {"operation": "top_n", "sort_by": "units",
+         "filters": [{"column": "units", "op": ">", "value": 1}]},
+    )
+
+    assert df.equals(before)
+
+
+def test_dataset_over_row_limit_is_refused(monkeypatch):
+    monkeypatch.setattr(settings, "CSV_MAX_ROWS", 2)
+
+    with pytest.raises(CsvAnalysisError, match="more than"):
+        ca.load_csv(b"a\n1\n2\n3\n")
+
+
+def test_empty_and_non_utf8_csv_are_rejected():
+    with pytest.raises(CsvAnalysisError):
+        ca.load_csv(b"a,b\n,\n")
+
+    with pytest.raises(CsvAnalysisError, match="UTF-8"):
+        ca.load_csv(b"a\n\xff\xfe\n")
+
+
+def test_compare_two_datasets_exactly(df):
+    other = ca.load_csv(
+        b"region,product,units,price\n"
+        b"North,A,20,2.5\n"
+        b"South,B,5,4\n"
+    )
+
+    result = ca.compare_datasets("jan.csv", df, "feb.csv", other)
+    rows = {row[0]: row for row in result["rows"]}
+
+    assert rows["rows"][1:] == [5, 2, -3]
+    assert rows["sum of units"][1:] == [25, 25, 0]
+    assert result["notes"]["only_in_first"] == []
+
+
+def test_extract_json_object_tolerates_fences_and_rejects_prose():
+    parsed = ca.extract_json_object(
+        'Sure!\n```json\n{"operation": "count_rows"}\n```'
+    )
+    assert parsed == {"operation": "count_rows"}
+
+    with pytest.raises(CsvAnalysisError):
+        ca.extract_json_object("I cannot do that.")

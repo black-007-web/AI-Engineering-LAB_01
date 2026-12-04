@@ -74,4 +74,5 @@ pillow
 pytesseract
 defusedxml
 
+pandas
 groq

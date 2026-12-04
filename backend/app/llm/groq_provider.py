@@ -1,21 +1,31 @@
-
 import logging
 
 from groq import AsyncGroq
 
 from app.core.config import settings
+from app.llm.base import build_chat_messages
 
 
 logger = logging.getLogger(__name__)
 
 
+def _supports_reasoning_effort(model: str) -> bool:
+    # reasoning_effort is accepted by the gpt-oss reasoning models only.
+    return "gpt-oss" in model.lower()
+
+
 class GroqProvider:
 
-    def __init__(self):
+    def __init__(
+        self,
+        model: str | None = None,
+        label: str = "groq",
+    ):
         if not settings.GROQ_API_KEY:
             raise ValueError("GROQ_API_KEY is not configured.")
 
-        self.model = settings.GROQ_MODEL
+        self.model = model or settings.GROQ_MODEL
+        self.label = label
 
         self.client = AsyncGroq(
             api_key=settings.GROQ_API_KEY,
@@ -27,28 +37,35 @@ class GroqProvider:
         self,
         prompt: str,
         system_prompt: str | None = None,
+        messages: list[dict] | None = None,
+        images: list[dict] | None = None,
     ) -> dict:
 
-        messages = []
+        if images:
+            # Groq is the text provider; visual work goes to Gemini.
+            raise RuntimeError(
+                "Groq text provider does not accept image input."
+            )
 
-        if system_prompt:
-            messages.append({
-                "role": "system",
-                "content": system_prompt,
-            })
+        chat_messages = build_chat_messages(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            messages=messages,
+        )
 
-        messages.append({
-            "role": "user",
-            "content": prompt,
-        })
+        request = {
+            "model": self.model,
+            "messages": chat_messages,
+            "max_completion_tokens": settings.LLM_MAX_COMPLETION_TOKENS,
+            "stream": False,
+        }
+
+        if _supports_reasoning_effort(self.model):
+            request["reasoning_effort"] = "medium"
 
         try:
             completion = await self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                max_completion_tokens=settings.LLM_MAX_COMPLETION_TOKENS,
-                reasoning_effort="medium",
-                stream=False,
+                **request
             )
 
             choice = completion.choices[0]
@@ -56,7 +73,7 @@ class GroqProvider:
 
             return {
                 "answer": choice.message.content or "",
-                "provider": "groq",
+                "provider": self.label,
                 "model": self.model,
                 "input_tokens": (
                     usage.prompt_tokens if usage else None

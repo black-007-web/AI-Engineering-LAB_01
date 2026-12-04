@@ -82,3 +82,15 @@ export function histogram(title, vals, { edges, unit = "", d = 0 } = {}) {
     v.length ? h("div", { class: "bchart hist" }, ...counts.map((c, i) => h("div", { class: "bcol", title: `${f(e[i], d, unit)} to ${f(e[i + 1], d, unit)}: ${c}` },
       h("b", { class: "hv" }, String(c)), h("div", { class: "stack" }, h("i", { class: "seg c1", style: `--h:${(c / max) * 100}%;--i:${i}` })), h("span", {}, f(e[i], d))))) : h("p", { class: "empty" }, "No values yet."));
 }
+
+/* horizontal bars for labelled values (CSV group results). Values come from the backend; nothing is calculated here. */
+export function barChart(title, labels, values, valueLabel = "") {
+  const pts = labels.map((l, i) => ({ l: String(l), v: values[i] })).filter((p) => isNum(p.v));
+  const max = Math.max(...pts.map((p) => Math.abs(p.v)), 0) || 1;
+  return h("figure", { class: "chart hbars", role: "img", "aria-label": `${title}: ` + pts.map((p) => `${p.l} ${f(p.v, 2)}`).join(", ") },
+    caption(title, valueLabel),
+    pts.length ? h("div", { class: "hb-list" }, ...pts.map((p, i) => h("div", { class: "hb-row", title: `${p.l}: ${f(p.v, 2)}` },
+      h("span", { class: "hb-l" }, p.l),
+      h("div", { class: "hb-track" }, h("i", { class: "hb-fill", style: `--w:${(Math.abs(p.v) / max) * 100}%;--i:${i}` })),
+      h("b", { class: "hb-v" }, f(p.v, 2))))) : h("p", { class: "empty" }, "No values to chart."));
+}

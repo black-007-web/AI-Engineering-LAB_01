@@ -9,16 +9,29 @@ logger = logging.getLogger("ai_engineering.llm")
 async def tracked_generate(
     provider,
     prompt: str,
-    system_prompt: str | None = None
+    system_prompt: str | None = None,
+    messages: list[dict] | None = None,
+    images: list[dict] | None = None,
 ) -> dict:
 
     request_id = str(uuid.uuid4())
     start = time.perf_counter()
 
+    # Only pass the optional arguments when used, so providers that
+    # predate them keep working unchanged.
+    extra = {}
+
+    if messages:
+        extra["messages"] = messages
+
+    if images:
+        extra["images"] = images
+
     try:
         result = await provider.generate(
             prompt=prompt,
-            system_prompt=system_prompt
+            system_prompt=system_prompt,
+            **extra,
         )
 
         result["request_id"] = request_id

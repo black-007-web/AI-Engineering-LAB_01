@@ -1,6 +1,8 @@
 /* K7X.AI: customer-facing assistant (RAG answers in a standard chat) + analytics dashboard. */
 import { isConfigured, onAuth, getToken, signIn, signUp, signOut } from "./auth.js";
-import { api, $, $$, h, msg, busy, noteTokens, checkBackendHealth } from "./api.js";
+import { api, postForm, $, $$, h, msg, busy, noteTokens, checkBackendHealth } from "./api.js";
+import { CHAT_IMAGE_EXTENSIONS, MAX_UPLOAD_MB } from "./config.js";
+import { renderAnalysis, initSaved } from "./analysis.js";
 import { initTheme } from "./theme.js";
 import { analyze } from "./debug.js";
 import { record, rate, onData } from "./k7x-data.js";
@@ -92,7 +94,32 @@ const grow = () => { input.style.height = "auto"; input.style.height = Math.min(
 input.addEventListener("input", grow);
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
 $$("[data-suggest]").forEach((b) => b.addEventListener("click", () => { input.value = b.dataset.suggest; grow(); input.focus(); }));
-$("#chat-new").addEventListener("click", () => { log.replaceChildren(); follow = true; jump.hidden = true; empty.hidden = false; msg(err, "", ""); input.focus(); });
+$("#chat-new").addEventListener("click", () => { conversationId = null; setAttached(null); log.replaceChildren(); follow = true; jump.hidden = true; empty.hidden = false; msg(err, "", ""); input.focus(); });
+
+/* ---------- conversation memory + image/PDF attachment ---------- */
+let conversationId = null; // set by the backend on the first reply; every later message continues the same conversation
+let attached = null;       // one image or PDF waiting to be sent with the next message
+const attachBtn = $("#chat-attach"), fileIn = $("#chat-file"), chip = $("#chat-chip");
+if (fileIn) fileIn.accept = CHAT_IMAGE_EXTENSIONS.join(",");
+function setAttached(file) {
+  attached = file;
+  if (!chip) return;
+  chip.hidden = !file;
+  chip.replaceChildren(...(file ? [h("span", { class: "chip-name" }, file.name),
+    h("button", { class: "fb-btn", type: "button", "aria-label": "Remove attachment", onclick: () => setAttached(null) }, "✕")] : []));
+  input.placeholder = file ? "Ask about this file, or leave empty to extract its text" : "Ask K7X.AI anything";
+  if (fileIn) fileIn.value = "";
+}
+if (attachBtn && fileIn) {
+  attachBtn.addEventListener("click", () => fileIn.click());
+  fileIn.addEventListener("change", () => {
+    const f = fileIn.files[0]; if (!f) return;
+    const ext = "." + f.name.split(".").pop().toLowerCase();
+    if (!CHAT_IMAGE_EXTENSIONS.includes(ext)) { fileIn.value = ""; return msg(err, "error", `Attach an image or PDF (${CHAT_IMAGE_EXTENSIONS.join(", ")}).`); }
+    if (f.size > MAX_UPLOAD_MB * 1048576) { fileIn.value = ""; return msg(err, "error", `That file is larger than ${MAX_UPLOAD_MB} MB.`); }
+    msg(err, "", ""); setAttached(f); input.focus();
+  });
+}
 
 /* ---------- auto-scroll: follow the conversation, never fight a reader ---------- */
 const scroller = $("#main"), jump = $("#chat-jump"), REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -109,6 +136,118 @@ function bubble(role, ...kids) {
   const li = h("li", { class: "row " + role }, h("div", { class: "bubble" }, ...kids));
   log.append(li); if (role === "user") follow = true; if (follow) goEnd(); return li;
 }
+
+/* ---------- persistent conversation history ---------- */
+const historyDialog = $("#conversations-dialog");
+const historyList = $("#conversations-list");
+const historyMsg = $("#conversations-msg");
+
+async function restoreConversation(id, closeDialog = true) {
+  const result = await api(
+    "/api/v1/conversations/" + encodeURIComponent(id) + "/messages",
+    { track: false },
+  );
+  const messages = Array.isArray(result?.messages) ? result.messages : [];
+
+  conversationId = id;
+  log.replaceChildren();
+  empty.hidden = messages.length > 0;
+  let latestQuestion = "";
+
+  for (const message of messages) {
+    if (message.role === "user") {
+      latestQuestion = String(message.content || "");
+      bubble("user", latestQuestion);
+      continue;
+    }
+
+    if (message.role !== "assistant") continue;
+    const answer = String(message.content || "");
+    const restoredAnalysis = message.metadata?.analysis
+      ? renderAnalysis(
+          { answer, analysis: message.metadata.analysis },
+          { question: latestQuestion, conversationId },
+        )
+      : null;
+    bubble("bot", renderAnswer(plain(answer, true)), restoredAnalysis);
+  }
+
+  if (closeDialog && historyDialog?.open) historyDialog.close();
+}
+
+async function loadConversationList() {
+  if (!historyList) return [];
+  msg(historyMsg, "", "");
+  historyList.replaceChildren(h("li", { class: "soft" }, "Loading conversations…"));
+
+  const result = await api("/api/v1/conversations", { track: false });
+  const conversations = Array.isArray(result?.conversations)
+    ? result.conversations
+    : [];
+
+  historyList.replaceChildren(
+    ...(conversations.length
+      ? conversations.map((item) => {
+          const button = h(
+            "button",
+            { class: "btn ghost sm history-open", type: "button" },
+            item.title || "Conversation",
+          );
+          button.addEventListener("click", async () => {
+            button.disabled = true;
+            try {
+              await restoreConversation(item.id);
+            } catch (error) {
+              msg(historyMsg, "error", error.message);
+              button.disabled = false;
+            }
+          });
+          return h(
+            "li",
+            { class: "history-item" },
+            button,
+            h(
+              "small",
+              { class: "dim" },
+              item.updated_at
+                ? new Date(item.updated_at).toLocaleString()
+                : "",
+            ),
+          );
+        })
+      : [h("li", { class: "soft" }, "No saved conversations yet.")]),
+  );
+
+  return conversations;
+}
+
+if (historyDialog && historyList) {
+  $("#conversations-open").addEventListener("click", async () => {
+    historyDialog.showModal();
+    try {
+      await loadConversationList();
+    } catch (error) {
+      historyList.replaceChildren();
+      msg(historyMsg, "error", error.message);
+    }
+  });
+  $("#conversations-close").addEventListener("click", () => historyDialog.close());
+  historyDialog.addEventListener("click", (event) => {
+    if (event.target === historyDialog) historyDialog.close();
+  });
+}
+
+async function restoreMostRecentConversation() {
+  try {
+    const conversations = await loadConversationList();
+    if (conversations[0]?.id) {
+      await restoreConversation(conversations[0].id, false);
+    }
+  } catch (error) {
+    msg(err, "error", `Conversation history could not be restored: ${error.message}`);
+  }
+}
+
 /* K7X chat shows a plain answer: no [s1]/[1] markers and no trailing References/Sources block (the dashboard keeps them) */
 const plain = (t) => String(t ?? "")
   .replace(/\n+[ \t]*(?:#+[ \t]*)?\**(?:references?|sources?|citations?)\**[ \t]*:?[ \t]*\n[\s\S]*$/i, "")
@@ -116,9 +255,11 @@ const plain = (t) => String(t ?? "")
   .replace(/(^|\s)(?:\[\d+(?:[ \t]*[,;][ \t]*\d+)*\])+/g, "$1") // bare [1] only when it stands alone, so array[0] survives
   .replace(/[ \t]+([.,;:!?])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
 
-function showRagLimit() {
+function showQuotaLimit(message) {
   const dialog = $("#rag-limit-dialog");
   if (!dialog) return;
+  const copy = $("#rag-limit-copy");
+  if (copy && message) copy.textContent = message;
   if (typeof dialog.showModal === "function") {
     if (!dialog.open) dialog.showModal();
   } else {
@@ -135,6 +276,7 @@ if (ragLimitDialog) {
 
 function answerParts(run, ev) {
   const A = analyze(run);
+  const extra = renderAnalysis(run.data, { question: run.q, conversationId });
   const up = h("button", { class: "fb-btn", type: "button", "aria-label": "Helpful", "aria-pressed": "false" }, icon("up"));
   const down = h("button", { class: "fb-btn", type: "button", "aria-label": "Not helpful", "aria-pressed": "false" }, icon("down"));
   const cp = h("button", { class: "fb-btn", type: "button", "aria-label": "Copy answer" }, icon("copy"), icon("check", "ic ok-ic"));
@@ -144,23 +286,32 @@ function answerParts(run, ev) {
   return [
     renderAnswer(plain(A.answer, true)),
     A.abstain ? h("p", { class: "soft" }, "I’m not fully certain about this answer. Please double-check anything important.") : null,
+    extra,
     h("div", { class: "fb" }, up, down, cp),
   ];
 }
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const question = input.value.trim(); if (!question || send.disabled) return;
-  msg(err, "", ""); bubble("user", question); input.value = ""; grow();
+  const typed = input.value.trim(), file = attached;
+  if ((!typed && !file) || send.disabled) return;
+  const question = typed || (file ? "Extract the text from " + file.name : "");
+  msg(err, "", ""); bubble("user", file ? h("span", { class: "att" }, "📎 " + file.name, typed ? h("br") : null, typed) : question); input.value = ""; grow(); setAttached(null);
   const typing = h("li", { class: "row bot" }, h("div", { class: "bubble dots", "aria-label": "K7X.AI is thinking" }, h("i"), h("i"), h("i")));
   log.append(typing); follow = true; goEnd();
-  const run = { q: question, payload: { question, top_k: 5 } }, t0 = performance.now();
-  try { run.data = await busy(send, () => api("/rag/ask", { method: "POST", json: run.payload })); noteTokens(run.data); }
+  const run = { q: question, payload: { question, top_k: 5, conversation_id: conversationId } }, t0 = performance.now();
+  try {
+    run.data = await busy(send, () => file
+      ? postForm("/api/v1/analysis/image", { question: typed, conversation_id: conversationId }, file)
+      : api("/rag/ask", { method: "POST", json: run.payload }));
+    noteTokens(run.data);
+    if (run.data?.conversation_id) conversationId = run.data.conversation_id;
+  }
   catch (x) { run.error = x; }
   run.ms = Math.round(performance.now() - t0); typing.remove();
   const ev = record(run);
-  if (ev.error) { input.value = question; grow(); }
+  if (ev.error) { input.value = typed; grow(); if (file) setAttached(file); }
   if (ev.error?.status === 429) {
-    showRagLimit();
+    showQuotaLimit(ev.error.message);
   } else if (ev.error) {
     msg(err, "error", CUSTOMER ? "Sorry, something went wrong. Please try again in a moment." : ev.error.message);
   }
@@ -169,5 +320,9 @@ form.addEventListener("submit", async (e) => {
 });
 
 initTheme();
+initSaved();
 route();
-getToken().then((t) => { if (!t) toLogin(); });
+getToken().then((t) => {
+  if (!t) return toLogin();
+  return restoreMostRecentConversation();
+}).catch(() => toLogin());

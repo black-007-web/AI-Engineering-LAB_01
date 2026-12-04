@@ -8,16 +8,20 @@ class Settings(BaseSettings):
     SUPABASE_URL: str
     SUPABASE_PUBLISHABLE_KEY: str
     SUPABASE_JWKS_URL: str
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
 
     # General LLM configuration
     LLM_DEFAULT_PROVIDER: str = "groq"
-    LLM_FALLBACK_PROVIDERS: str = "gemini,ollama"
+    LLM_FALLBACK_PROVIDERS: str = "ollama"
 
     LLM_REQUEST_TIMEOUT: float = 15.0
     LLM_MAX_COMPLETION_TOKENS: int = 1024
     RAG_DAILY_MESSAGE_LIMIT: int = 15
+    CHAT_DAILY_MESSAGE_LIMIT: int = 30
+    CSV_DAILY_ANALYSIS_LIMIT: int = 15
+    VISION_DAILY_ANALYSIS_LIMIT: int = 10
     RAG_UNLIMITED_ADMIN_EMAILS: str = "mdfarial100@gmail.com"
-        # CORS
+    # CORS
     CORS_ALLOWED_ORIGINS: str = (
         "http://127.0.0.1:5500,"
         "http://localhost:5500,"
@@ -31,6 +35,8 @@ class Settings(BaseSettings):
     # Groq
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-120b"
+    # Lower-cost Groq model for simple tasks (provider name "groq_light").
+    GROQ_LIGHT_MODEL: str = "openai/gpt-oss-20b"
     GROQ_EMBED_MODEL: str = "nomic-embed-text-v1_5"
 
     # Nomic embeddings
@@ -40,6 +46,23 @@ class Settings(BaseSettings):
     # Gemini
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
+    # Visual specialist (provider name "gemini_vision"): complex diagrams,
+    # charts, scanned documents and visual question answering.
+    # Stable multimodal model; override via the GEMINI_VISION_MODEL environment variable.
+    GEMINI_VISION_MODEL: str = "gemini-3.6-flash"
+    GEMINI_VISION_TIMEOUT: float = 60.0
+    # Upper bound for a single image/PDF sent to the vision model.
+    VISION_MAX_INPUT_MB: int = 10
+
+    # Assistant memory (conversation history + saved analyses in Supabase).
+    # Persistence is best-effort: a storage failure never blocks an answer.
+    ASSISTANT_MEMORY_ENABLED: bool = True
+    # Number of earlier messages given to the model for follow-ups.
+    CONVERSATION_HISTORY_LIMIT: int = 12
+
+    # CSV intelligence
+    CSV_MAX_ROWS: int = 200_000
+    CSV_MAX_RESULT_ROWS: int = 200
 
     # Ollama
     OLLAMA_BASE_URL: str = "http://localhost:11434"
