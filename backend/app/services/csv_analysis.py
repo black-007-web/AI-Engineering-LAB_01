@@ -31,8 +31,20 @@ FILTER_OPS = {
 }
 OPERATIONS = {
     "aggregate", "describe", "top_n",
-    "count_rows", "value_counts", "correlation",
+    "count_rows", "value_counts", "correlation", "pivot",
 }
+
+TIME_GRAINS = {"day", "week", "month", "quarter", "year"}
+
+# Every key a spec may contain. Anything else is rejected instead of being
+# ignored, so a requested calculation (a HAVING clause, a rolling window...)
+# can never be silently dropped.
+SPEC_KEYS = {
+    "operation", "metrics", "group_by", "filters", "metric_filters",
+    "derived_metrics", "sort_by", "descending", "limit", "columns",
+    "time_grain", "pivot_column",
+}
+IGNORED_SPEC_KEYS = {"title", "explanation", "reasoning", "comment", "notes"}
 
 MAX_CHART_POINTS = 30
 MAX_PROFILE_VALUES = 15
@@ -434,6 +446,14 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
     if not isinstance(spec, dict):
         raise CsvAnalysisError("The analysis request was not understood.")
 
+    unknown_keys = set(spec) - SPEC_KEYS - IGNORED_SPEC_KEYS
+    if unknown_keys:
+        raise CsvAnalysisError(
+            "Unsupported analysis option(s): "
+            + ", ".join(sorted(map(str, unknown_keys)))
+            + ". Ask for these as separate steps or rephrase the question."
+        )
+
     operation = str(spec.get("operation") or "").strip().lower()
 
     if operation not in OPERATIONS:
@@ -584,6 +604,57 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
 
     sort_by = spec.get("sort_by")
     normalized["sort_by"] = str(sort_by).strip() if sort_by else None
+
+    time_grain = spec.get("time_grain")
+    normalized["time_grain"] = None
+    date_group_columns = [
+        name for name in group_by if _is_date_column(df, name)
+    ]
+    pivot_column = None
+    if operation == "pivot":
+        if not spec.get("pivot_column"):
+            raise CsvAnalysisError("A pivot needs a pivot_column.")
+        pivot_column = resolve_column(df, spec["pivot_column"])
+        if pivot_column in group_by:
+            raise CsvAnalysisError(
+                "The pivot column cannot also be a row grouping column."
+            )
+        if not group_by:
+            raise CsvAnalysisError(
+                "A pivot needs at least one row grouping column."
+            )
+        if not metrics or derived_metrics:
+            raise CsvAnalysisError(
+                "A pivot needs at least one metric and no derived metrics."
+            )
+        if _is_date_column(df, pivot_column):
+            date_group_columns.append(pivot_column)
+    elif spec.get("pivot_column"):
+        raise CsvAnalysisError("pivot_column is only valid for a pivot.")
+    normalized["pivot_column"] = pivot_column
+
+    if time_grain:
+        time_grain = str(time_grain).strip().lower()
+        if time_grain not in TIME_GRAINS:
+            raise CsvAnalysisError(
+                f"Unsupported time_grain '{time_grain}'. Use one of: "
+                + ", ".join(sorted(TIME_GRAINS)) + "."
+            )
+        if operation not in {"aggregate", "count_rows", "pivot"}:
+            raise CsvAnalysisError(
+                "time_grain is only supported for aggregates, row counts "
+                "and pivots."
+            )
+        if not date_group_columns:
+            raise CsvAnalysisError(
+                "time_grain needs a date column in group_by."
+            )
+        normalized["time_grain"] = time_grain
+        normalized["date_group_columns"] = date_group_columns
+        if not normalized["sort_by"] and "descending" not in spec:
+            # time series read chronologically unless told otherwise
+            normalized["sort_by"] = date_group_columns[0]
+            normalized["descending"] = False
 
     columns = [
         resolve_column(df, name)
@@ -867,6 +938,121 @@ def _metric_value(data: pd.DataFrame, metric: dict, row_count: int) -> Any:
     return data[metric["column"]].agg(metric["func"])
 
 
+def _pivot_result(
+    spec: dict,
+    frame: pd.DataFrame,
+    row_columns: list[str],
+    pivot_column: str,
+    total_rows: int,
+    filtered_rows: int,
+) -> dict:
+    metrics = spec["metrics"]
+    multi = len(metrics) > 1
+
+    if frame[pivot_column].nunique(dropna=False) > settings.CSV_MAX_TABLE_COLUMNS:
+        raise CsvAnalysisError(
+            f"'{pivot_column}' has more than "
+            f"{settings.CSV_MAX_TABLE_COLUMNS} distinct values, which is "
+            "too wide for a pivot table. Filter it or pick another column."
+        )
+
+    frame = frame.copy()
+    frame[pivot_column] = frame[pivot_column].map(
+        lambda v: "(blank)" if pd.isna(v) else str(v)
+    )
+    names = [metric["name"] for metric in metrics]
+    wide = frame.pivot_table(
+        index=row_columns, columns=pivot_column, values=names,
+        aggfunc="first", dropna=False,
+    )
+    # columns: (metric, pivot value) -> ordered by pivot value, then metric
+    values = sorted({column[1] for column in wide.columns})
+    ordered = [(n, v) for v in values for n in names]
+    wide = wide.reindex(columns=pd.MultiIndex.from_tuples(ordered))
+    label = (lambda n, v: f"{v} · {n}") if multi else (lambda n, v: str(v))
+    additive = {m["name"]: m["func"] in {"sum", "count"} for m in metrics}
+
+    flat = pd.DataFrame(index=wide.index)
+    for n, v in ordered:
+        column = wide[(n, v)]
+        flat[label(n, v)] = column.fillna(0) if additive[n] else column
+    total_names = []
+    for n in names:
+        if additive[n]:
+            total = "Total" if not multi else f"Total · {n}"
+            flat[total] = sum(
+                flat[label(n, v)] for v in values
+            )
+            total_names.append(total)
+    flat = flat.reset_index()
+    flat.columns = [str(c) for c in flat.columns]
+
+    sort_by = spec["sort_by"]
+    if sort_by in flat.columns:
+        flat = flat.sort_values(sort_by, ascending=not spec["descending"])
+    elif total_names:
+        flat = flat.sort_values(total_names[0], ascending=False)
+    else:
+        flat = flat.sort_values(row_columns)
+
+    has_totals = bool(total_names)
+    if has_totals:
+        total_row = {c: "" for c in row_columns}
+        total_row[row_columns[0]] = "Total"
+        for column in flat.columns[len(row_columns):]:
+            total_row[column] = (
+                flat[column].sum()
+                if column in total_names
+                or any(column == label(n, v) for n in names if additive[n] for v in values)
+                else None
+            )
+        flat = pd.concat(
+            [flat.head(spec["limit"]), pd.DataFrame([total_row])],
+            ignore_index=True,
+        )
+
+    measure = ", ".join(
+        f"{m['name']} ({m['func']} of {m['column']})" for m in metrics
+    )
+    title = (
+        f"{measure} by {', '.join(row_columns)} and {pivot_column}"
+        + _describe_filters(spec)
+    )
+    result = _result(
+        {**spec, "limit": settings.CSV_MAX_RESULT_ROWS + 1},
+        list(flat.columns), flat, title, total_rows, filtered_rows, 0,
+    )
+    result["spec"] = spec
+    result["pivot"] = {
+        "rows": row_columns, "columns": pivot_column, "totals": has_totals,
+        "row_label_count": len(row_columns), "metrics": names,
+    }
+    return result
+
+
+def _bucket_dates(data: pd.DataFrame, columns: list[str], grain: str):
+    """Replace date columns by their day/week/month/quarter/year label."""
+
+    data = data.copy()
+    for column in columns:
+        parsed = _date_series(data[column])
+        if grain == "day":
+            labels = parsed.dt.strftime("%Y-%m-%d")
+        elif grain == "week":  # week starting Monday
+            start = parsed - pd.to_timedelta(parsed.dt.dayofweek, unit="D")
+            labels = start.dt.strftime("%Y-%m-%d")
+        elif grain == "month":
+            labels = parsed.dt.strftime("%Y-%m")
+        elif grain == "quarter":
+            labels = parsed.dt.year.astype("Int64").astype(str) + (
+                "-Q" + parsed.dt.quarter.astype("Int64").astype(str)
+            )
+        else:
+            labels = parsed.dt.strftime("%Y")
+        data[column] = labels.where(parsed.notna(), None)
+    return data
+
+
 def run_query(df: pd.DataFrame, spec: Any) -> dict:
     """Validate `spec` and execute it with pandas over the full data."""
 
@@ -877,13 +1063,27 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
     operation = spec["operation"]
     group_by = spec["group_by"]
 
+    if spec.get("time_grain"):
+        data = _bucket_dates(
+            data, spec["date_group_columns"], spec["time_grain"]
+        )
+
+    pivot_column = spec.get("pivot_column")
+    if operation == "pivot":
+        group_by = group_by + [pivot_column]
+
     if operation == "count_rows":
         if group_by:
             frame = (
                 data.groupby(group_by, dropna=False)
                 .size()
                 .reset_index(name="count")
-                .sort_values("count", ascending=not spec["descending"])
+                .sort_values(
+                    spec["sort_by"]
+                    if spec["sort_by"] in group_by
+                    else "count",
+                    ascending=not spec["descending"],
+                )
             )
 
             return _result(
@@ -901,7 +1101,7 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
             total_rows, filtered_rows,
         )
 
-    if operation == "aggregate":
+    if operation in {"aggregate", "pivot"}:
         if group_by:
             frame = data[group_by].drop_duplicates().reset_index(drop=True)
             label_cols = len(group_by)
@@ -938,6 +1138,12 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
                 frame[name] = _metric_value(
                     metric_data, metric, len(metric_data)
                 )
+
+        if operation == "pivot":
+            return _pivot_result(
+                spec, frame, group_by[:-1], pivot_column,
+                total_rows, filtered_rows,
+            )
 
         for derived in spec["derived_metrics"]:
             name = derived["name"]

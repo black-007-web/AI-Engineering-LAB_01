@@ -7,6 +7,7 @@ import { initTheme } from "./theme.js";
 import { analyze } from "./debug.js";
 import { record, rate, onData } from "./k7x-data.js";
 import { renderDashboard, renderUsage, renderReport, icon } from "./k7x-views.js";
+import { renderGreeting } from "./greeting.js";
 import { renderAnswer } from "./answer-ui/answer-renderer.js";
 
 const CUSTOMER = new URLSearchParams(location.search).get("mode") === "customer"; // ?mode=customer hides analytics and the sidebar
@@ -32,7 +33,7 @@ onAuth((s) => {
   if (!s) return toLogin();
   const name = userDisplayName(s.user);
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase();
-  text("#who", name); text("#welcome-name", name); text("#avatar", initials || "?"); setScreen("app");
+  text("#who", name); renderGreeting($("#hero-title"), $("#hero-sub"), { name, email: s.user.email }); text("#avatar", initials || "?"); setScreen("app");
 });
 
 /* ---------- routing + mobile drawer ---------- */

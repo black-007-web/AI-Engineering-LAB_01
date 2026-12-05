@@ -211,9 +211,27 @@ let tab = "overview";
 export function renderDashboard(root) {
   const s = summarize(), list = events, ok = list.filter((e) => e.ok);
   let armed = false;
-  const resetBtn = h("button", { class: "btn danger", type: "button", onclick: (e) => {
-    if (!armed) { armed = true; e.currentTarget.lastChild.textContent = " Click again to confirm"; setTimeout(() => { armed = false; e.currentTarget.lastChild.textContent = " Reset session data"; }, 3000); } else reset();
-  } }, icon("trash"), " Reset session data");
+  const resetBtn = h("button", {
+  class: "btn danger",
+  type: "button",
+  onclick: (e) => {
+    const button = e.currentTarget;
+
+    if (!armed) {
+      armed = true;
+      button.lastChild.textContent = " Click again to confirm";
+
+      setTimeout(() => {
+        armed = false;
+        button.lastChild.textContent = " Reset session data";
+      }, 3000);
+    } else {
+      reset();
+      armed = false;
+      button.lastChild.textContent = " Reset session data";
+    }
+  }
+}, icon("trash"), " Reset session data");
   const latest = [...ok].reverse().find((e) => e.model || e.provider);
   const panel = h("div", { class: "tabpanel", role: "tabpanel", id: "dash-panel" });
   const buttons = TABS.map(([id, label, ic]) => h("button", { role: "tab", type: "button", id: "dt-" + id, "aria-controls": "dash-panel", onclick: () => pick(id) }, icon(ic), label));

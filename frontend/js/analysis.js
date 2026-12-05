@@ -51,57 +51,76 @@ function resultActions(result) {
   return h("div", { class: "analysis-actions", role: "group", "aria-label": "Result export actions" }, copy, download);
 }
 
-/* the computed result as an accessible table */
+const OPERATION_LABEL = {
+  aggregate: "Grouped summary", pivot: "Pivot table", count_rows: "Row count", top_n: "Top rows",
+  value_counts: "Value counts", describe: "Statistics", correlation: "Correlation",
+};
+const OP_SYMBOL = { "==": "is", "!=": "is not", ">": ">", ">=": "≥", "<": "<", "<=": "≤", contains: "contains", in: "in", between: "between" };
+const filterText = (f) => `${f.column} ${OP_SYMBOL[f.op] || f.op} ${Array.isArray(f.value) ? f.value.join(" – ") : f.value}`;
+const chip = (text, cls = "") => h("span", { class: "chip " + cls }, text);
+
+/* the filters and settings behind a result, so every number can be read in context */
+function contextChips(result) {
+  const spec = result.spec || {};
+  const chips = [];
+  (spec.filters || []).forEach((f) => chips.push(chip(filterText(f), "filter")));
+  Object.entries(spec.metric_filters || {}).forEach(([metric, list]) =>
+    (list || []).forEach((f) => chips.push(chip(`${metric}: ${filterText(f)}`, "filter"))));
+  if (spec.time_grain) chips.push(chip(`by ${spec.time_grain}`));
+  return chips;
+}
+
+/* one or a few computed numbers (no grouping): shown as large tiles instead of a one-row table */
+function kpiTiles(result) {
+  const { columns = [], rows = [] } = result;
+  if (rows.length !== 1 || columns.length > 6 || !rows[0].every((v) => typeof v === "number")) return null;
+  return h("div", { class: "res-tiles" }, ...columns.map((column, i) =>
+    h("div", { class: "res-tile" }, h("span", { class: "res-tile-l" }, column.replace(/_/g, " ")), h("strong", { class: "res-tile-n" }, cell(rows[0][i])))));
+}
+
+/* the computed result as an accessible, structured table */
 export function resultTable(result) {
   const { columns = [], rows = [] } = result;
+  const pivot = result.pivot;
+  const labelCols = pivot ? pivot.row_label_count : 0;
   const note = result.truncated
     ? `Showing ${rows.length} of ${result.row_count} result rows.`
     : result.filtered_rows != null && result.total_rows != null
-      ? `${result.filtered_rows.toLocaleString()} of ${result.total_rows.toLocaleString()} rows used.`
+      ? `${result.filtered_rows.toLocaleString()} of ${result.total_rows.toLocaleString()} rows used`
       : "";
-  const caption = h(
-    "figcaption",
-    {},
-    result.title || "Result",
-    note ? h("span", { class: "dim" }, note) : null,
-  );
-  const head = h(
-    "thead",
-    {},
-    h("tr", {}, ...columns.map((column) => h("th", { scope: "col" }, column))),
-  );
-  const body = h(
-    "tbody",
-    {},
-    ...rows.map((row) =>
-      h(
-        "tr",
-        {},
-        ...row.map((value, index) =>
-          h(
-            "td",
-            {
-              class: typeof value === "number" ? "num" : "",
-              "data-col": columns[index],
-            },
-            cell(value),
-          ),
-        ),
-      ),
-    ),
-  );
-  const table = h("table", {}, head, body);
-  const wrapper = h(
-    "div",
-    {
-      class: "tbl-wrap",
-      tabindex: "0",
-      role: "region",
-      "aria-label": result.title || "Result table",
-    },
-    table,
-  );
-  return h("figure", { class: "chart tbl" }, caption, wrapper, resultActions(result));
+
+  const header = h("header", { class: "res-head" },
+    h("div", { class: "res-kind" }, chip(OPERATION_LABEL[result.operation] || "Result", "kind"),
+      note ? h("span", { class: "dim" }, note) : null),
+    h("h4", { class: "res-title" }, result.title || "Result"),
+    contextChips(result).length ? h("div", { class: "chips" }, ...contextChips(result)) : null);
+
+  const tiles = kpiTiles(result);
+  if (tiles) return h("figure", { class: "chart tbl res" }, header, tiles, resultActions(result));
+
+  /* pivot heatmap: shade body cells by their size within the table (totals excluded) */
+  let max = 0;
+  if (pivot) {
+    const body = pivot.totals ? rows.slice(0, -1) : rows;
+    body.forEach((row) => row.slice(labelCols).forEach((v, i) => {
+      if (typeof v === "number" && !/^Total/.test(columns[labelCols + i])) max = Math.max(max, v);
+    }));
+  }
+  const head = h("thead", {}, h("tr", {}, ...columns.map((column, i) =>
+    h("th", { scope: "col", class: i < Math.max(labelCols, 1) ? "lead" : "" }, column))));
+  const body = h("tbody", {}, ...rows.map((row, rowIndex) =>
+    h("tr", { class: pivot?.totals && rowIndex === rows.length - 1 ? "total-row" : "" },
+      ...row.map((value, index) => {
+        const props = { class: typeof value === "number" ? "num" : "", "data-col": columns[index] };
+        if (index < Math.max(labelCols, 1)) props.class += " lead";
+        if (max > 0 && typeof value === "number" && index >= labelCols && !/^Total/.test(columns[index]) && !(pivot.totals && rowIndex === rows.length - 1)) {
+          props.class += " pv-cell";
+          props.style = `--heat:${(value / max).toFixed(3)}`;
+        }
+        return h("td", props, cell(value));
+      }))));
+  const wrapper = h("div", { class: "tbl-wrap", tabindex: "0", role: "region", "aria-label": result.title || "Result table" }, h("table", {}, head, body));
+  return h("figure", { class: "chart tbl res" }, header, wrapper, resultActions(result));
 }
 
 function saveButton(payload) {

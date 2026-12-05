@@ -41,7 +41,7 @@ spec. You never calculate answers yourself: a program runs the spec.
 Return ONLY a JSON object, no prose, with these keys:
 {
   "operation": "aggregate" | "count_rows" | "top_n" | "value_counts" |
-               "describe" | "correlation",
+               "describe" | "correlation" | "pivot",
   "metrics":   [{"name": "<unique output name>", "column": "<name or *>",
                  "func": "sum|mean|median|min|max|count|nunique|std|var"}],
   "group_by":  ["<column>", ...],
@@ -58,7 +58,9 @@ Return ONLY a JSON object, no prose, with these keys:
   "sort_by":   "<grouping column or output name>",
   "descending": true | false,
   "limit":     <integer>,
-  "columns":   ["<column>", ...]
+  "columns":   ["<column>", ...],
+  "time_grain": "day|week|month|quarter|year",
+  "pivot_column": "<column whose values become table columns>"
 }
 Only include keys the operation needs.
 
@@ -82,6 +84,20 @@ Operation guide:
 - "top/highest/lowest N rows" -> top_n with sort_by, limit, descending.
 - "most common values of Y" -> value_counts with columns ["Y"].
 - "summary statistics / describe" -> describe.
+- "by month/quarter/year/week" -> group_by the date column plus time_grain.
+  Never group a date column by month without time_grain.
+- "<measure> for each A across (different) B" (two dimensions) -> operation
+  "pivot": group_by ["A"], pivot_column "B", metrics for the measure(s).
+  Several measures ("sales and quantity") go in one pivot as several metrics.
+  Add a filter for "filtered by / considering only X".
+  "How many Returned and Non-Returned orders for each A across B" -> pivot
+  with group_by ["A", "<returned column>"], pivot_column "B", count metric.
+  A "pivot", "cross-tab" or "matrix" request is always a pivot.
+- Use plain "aggregate" with group_by for one dimension, or three or more
+  dimensions that are not a matrix.
+- Any option not listed above (HAVING, rolling windows, ranks, percent
+  of total) is unsupported: return {"unsupported": "<reason>"}; never add
+  unlisted keys.
 - "relationship/correlation between A and B" -> correlation with columns.
 For "top N groups" use aggregate with group_by, sort_by set to the metric's
 output name "<func>_<column>", descending, and limit N.

@@ -105,7 +105,7 @@
     <main id="main" tabindex="-1">
       <section class="view chat-page" id="view-chat">
         <div class="page-head between">
-          <div><h2 tabindex="-1">Welcome, <span id="welcome-name">there</span></h2><p class="sub">Your helping hand. Ask a question and get an answer from our knowledge base.</p></div>
+          <div><h2 tabindex="-1" class="sr-only">Chat</h2><p class="sub">Your helping hand. Ask a question and get an answer from our knowledge base.</p></div>
           <div class="head-actions"><button id="conversations-open" class="btn ghost sm" type="button">History</button>
           <button id="saved-open" class="btn ghost sm" type="button">Saved analyses</button>
           <button id="chat-new" class="btn ghost sm" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New chat</button></div>
@@ -113,8 +113,8 @@
         <div class="thread">
           <div id="chat-empty" class="hero-empty">
             <span class="orb" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
-            <h3>How can I help you today?</h3>
-            <p class="sub">How can I help you today? Press Enter to send, Shift+Enter for a new line.</p>
+            <h3 id="hero-title">How can I help you today?</h3>
+            <p class="sub" id="hero-sub">How can I help you today? Press Enter to send, Shift+Enter for a new line.</p>
             <div class="suggests">
               <button type="button" data-suggest="What can you help me with?">What can you help me with?</button>
               <button type="button" data-suggest="How do I get support?">How do I get support?</button>
