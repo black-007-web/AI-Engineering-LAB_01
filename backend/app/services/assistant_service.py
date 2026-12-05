@@ -246,6 +246,7 @@ async def handle_message(
     decision = prepared.decision
     route = decision.route
     response: dict | None = None
+    planning_message: str | None = None
 
     if route == ROUTE_CSV:
         try:
@@ -259,9 +260,10 @@ async def handle_message(
                 outcome, round((time.perf_counter() - start) * 1000)
             )
 
-        except CsvPlanningError:
+        except CsvPlanningError as exc:
             # Not really a calculation (e.g. "compare the two designs in
             # my report"): answer it from the documents instead.
+            planning_message = str(exc)
             route = ROUTE_RAG
 
         except (CsvAnalysisError, ValueError) as exc:
@@ -276,16 +278,31 @@ async def handle_message(
         response = await answer_chat(question, history, route)
 
     if response is None:
-        response = await answer_question(
-            question=question,
-            access_token=token,
-            document_id=document_id,
-            top_k=top_k,
-            include_debug=include_debug,
-            history=history or None,
-        )
+        try:
+            response = await answer_question(
+                question=question,
+                access_token=token,
+                document_id=document_id,
+                top_k=top_k,
+                include_debug=include_debug,
+                history=history or None,
+            )
 
-        response["route"] = ROUTE_RAG
+            response["route"] = ROUTE_RAG
+
+        except Exception:
+            if planning_message is None:
+                raise
+
+            # The spreadsheet plan failed and the document fallback failed
+            # too: say what actually went wrong instead of a generic 500.
+            logger.exception("Document fallback failed after CSV planning")
+            response = base_response(
+                answer=planning_message,
+                llm=None,
+                route=ROUTE_CSV,
+                latency_ms=round((time.perf_counter() - start) * 1000),
+            )
 
     response["conversation_id"] = await persist_exchange(
         token, user_id, conversation_id, question, response

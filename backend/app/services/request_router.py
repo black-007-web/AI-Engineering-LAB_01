@@ -81,6 +81,31 @@ _CALCULATION = re.compile(
     re.IGNORECASE,
 )
 
+# "Performance" questions over people, regions or products ("3 poorest
+# salespeople", "which region manager should I fire"). They have no
+# calculation keyword but are answered by ranking the spreadsheet.
+_PERFORMANCE_WORD = re.compile(
+    r"\b(perform\w*|poor(?:est|ly)?|worst|best|bottom|weak(?:est)?|strong(?:est)?|"
+    r"rank\w*|under-?perform\w*|lagging|leading|struggling|fire|firing|"
+    r"terminate|lay\s*off|promote|promotion|bonus|concern|reward)\b",
+    re.IGNORECASE,
+)
+_BUSINESS_ENTITY = re.compile(
+    r"\b(sales\s*(?:person|people|rep\w*|man|men)|salesperson|salespeople|"
+    r"regions?|managers?|products?|customers?|branch(?:es)?|stores?|"
+    r"employees?|teams?|agents?|sellers?|categor(?:y|ies)|items?|countr(?:y|ies)|"
+    r"cit(?:y|ies)|suppliers?|vendors?|reps?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_performance_question(question: str | None) -> bool:
+    text = question or ""
+    return bool(
+        _PERFORMANCE_WORD.search(text) and _BUSINESS_ENTITY.search(text)
+    )
+
+
 _TEXT_EXTRACTION = re.compile(
     r"\b(extract|transcribe|ocr|copy)\b.{0,30}\b(text|words|writing)\b|"
     r"\bread\s+(the\s+)?text\b|\bwhat\s+does\s+(it|this|the\s+\w+)\s+say\b|"
@@ -103,7 +128,10 @@ _VISUAL_UNDERSTANDING = re.compile(
 def looks_like_calculation(question: str | None) -> bool:
     """Cheap check used to decide whether a CSV lookup is worth making."""
 
-    return bool(_CALCULATION.search(question or ""))
+    return bool(
+        _CALCULATION.search(question or "")
+        or is_performance_question(question)
+    )
 
 
 def classify_request(
@@ -145,7 +173,7 @@ def classify_request(
 
     if (
         has_csv
-        and _CALCULATION.search(text)
+        and (_CALCULATION.search(text) or is_performance_question(text))
         and (
             not _DOCUMENT_QUERY.search(text)
             or _CSV_CONTEXT.search(text)

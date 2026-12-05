@@ -4,7 +4,8 @@
 import { api, h, $, msg } from "./api.js";
 import { barChart } from "./k7x-charts.js";
 
-const cell = (v) => (v == null ? "–" : typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : String(v));
+/* display only: 2 decimals for larger numbers, up to 4 for small ones. Copy and CSV keep full precision. */
+const cell = (v) => (v == null ? "–" : typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: Math.abs(v) >= 100 ? 2 : 4 }) : String(v));
 
 function csvText(result) {
   const quote = (value) => {
@@ -92,7 +93,7 @@ export function resultTable(result) {
   const header = h("header", { class: "res-head" },
     h("div", { class: "res-kind" }, chip(OPERATION_LABEL[result.operation] || "Result", "kind"),
       note ? h("span", { class: "dim" }, note) : null),
-    h("h4", { class: "res-title" }, result.title || "Result"),
+    h("h4", { class: "res-title" }, result.heading || result.title || "Result"),
     contextChips(result).length ? h("div", { class: "chips" }, ...contextChips(result)) : null);
 
   const tiles = kpiTiles(result);
@@ -107,7 +108,7 @@ export function resultTable(result) {
     }));
   }
   const head = h("thead", {}, h("tr", {}, ...columns.map((column, i) =>
-    h("th", { scope: "col", class: i < Math.max(labelCols, 1) ? "lead" : "" }, column))));
+    h("th", { scope: "col", class: (i < Math.max(labelCols, 1) ? "lead " : "") + (typeof rows[0]?.[i] === "number" ? "num" : "") }, column))));
   const body = h("tbody", {}, ...rows.map((row, rowIndex) =>
     h("tr", { class: pivot?.totals && rowIndex === rows.length - 1 ? "total-row" : "" },
       ...row.map((value, index) => {
@@ -121,6 +122,20 @@ export function resultTable(result) {
       }))));
   const wrapper = h("div", { class: "tbl-wrap", tabindex: "0", role: "region", "aria-label": result.title || "Result table" }, h("table", {}, head, body));
   return h("figure", { class: "chart tbl res" }, header, wrapper, resultActions(result));
+}
+
+/* the chart repeats the table, so it stays closed until asked for */
+function chartToggle(chart, title) {
+  const button = h("button", { class: "btn ghost sm", type: "button", "aria-expanded": "false" }, "Show chart");
+  const holder = h("div", { class: "chart-holder", hidden: "" });
+  button.addEventListener("click", () => {
+    const open = holder.hidden;
+    if (open && !holder.childElementCount) holder.append(barChart(chart.title || title, chart.labels, chart.values, chart.value_label));
+    holder.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    button.textContent = open ? "Hide chart" : "Show chart";
+  });
+  return h("div", { class: "chart-toggle" }, button, holder);
 }
 
 function saveButton(payload) {
@@ -148,10 +163,10 @@ export function renderAnalysis(data, { question, conversationId } = {}) {
   if (a.kind === "csv" && a.result) {
     const r = a.result;
     const kids = [resultTable(r)];
-    if (r.chart?.labels?.length > 1) kids.push(barChart(r.chart.title || r.title, r.chart.labels, r.chart.values, r.chart.value_label));
+    if (r.chart?.labels?.length > 1) kids.push(chartToggle(r.chart, r.heading || r.title));
     const files = (a.datasets || []).map((d) => d.title).filter(Boolean).join(", ");
     return h("div", { class: "analysis csv" },
-      files ? h("p", { class: "note" }, "Calculated exactly from ", h("b", {}, files), a.explained_by_llm ? "." : ". The explanation model was unavailable, so only the calculation is shown.") : null,
+      files ? h("p", { class: "note" }, "Calculated exactly from ", h("b", {}, files), ".") : null,
       ...kids,
       h("div", { class: "fb" }, saveButton({ ...base, result: { answer: data.answer, analysis: a } })));
   }
@@ -187,7 +202,7 @@ export function initSaved() {
           h("h3", {}, full.title),
           h("p", {}, r.answer || ""),
           r.analysis?.result ? resultTable(r.analysis.result) : null,
-          r.analysis?.result?.chart?.labels?.length > 1 ? barChart(r.analysis.result.chart.title, r.analysis.result.chart.labels, r.analysis.result.chart.values, r.analysis.result.chart.value_label) : null);
+          r.analysis?.result?.chart?.labels?.length > 1 ? chartToggle(r.analysis.result.chart, r.analysis.result.heading || r.analysis.result.title) : null);
       } catch (x) { msg(err, "error", x.message); }
     });
     const del = h("button", { class: "fb-btn", type: "button", "aria-label": "Delete " + a.title }, "✕");

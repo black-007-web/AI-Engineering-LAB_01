@@ -79,6 +79,7 @@ async def generate_answer(
     messages: list[dict] | None = None,
     images: list[dict] | None = None,
     fallback_providers: list[str] | None = None,
+    max_tokens: int | None = None,
 ) -> dict:
     """
     Generate an answer, trying providers in order until one succeeds.
@@ -109,6 +110,7 @@ async def generate_answer(
                 system_prompt=system_prompt,
                 messages=messages,
                 images=images,
+                max_tokens=max_tokens,
             )
 
             if not isinstance(result, dict):

@@ -332,3 +332,60 @@ def test_vision_outage_with_no_readable_text_is_a_clear_error(vision):
 def test_non_image_uploads_are_rejected():
     with pytest.raises(ValueError):
         vs.prepare_file("data.csv", "text/csv", b"a,b\n1,2\n")
+
+
+def test_failed_plan_and_failed_document_fallback_reports_the_real_reason(
+    world, monkeypatch
+):
+    from app.services.csv_analysis import CsvPlanningError
+
+    async def has_csv(*_a, **_k):
+        return True
+
+    async def analyze_csv(*_a, **_k):
+        raise CsvPlanningError("I couldn't turn that into a calculation.")
+
+    async def answer_question(*_a, **_k):
+        raise RuntimeError("no indexed documents")
+
+    monkeypatch.setattr(svc, "_has_csv", has_csv)
+    monkeypatch.setattr(svc, "analyze_csv", analyze_csv)
+    monkeypatch.setattr(svc, "answer_question", answer_question)
+
+    response = handle("Calculate total units from my CSV")
+
+    # no generic "RAG answer generation failed": the user sees why
+    assert response["route"] == "csv"
+    assert "couldn't turn that into a calculation" in response["answer"]
+
+
+@pytest.mark.parametrize("refusal", [
+    "I’m sorry, but I can’t help with that.",
+    "I can't help with that.",
+    "I cannot assist with this.",
+])
+def test_a_bare_refusal_is_replaced_by_a_reason_and_a_next_step(monkeypatch, refusal):
+    from app.services import conversation_service as conv
+
+    async def generate_answer(**_kwargs):
+        return {"answer": refusal, "provider": "groq", "model": "m"}
+
+    monkeypatch.setattr(conv, "generate_answer", generate_answer)
+
+    out = asyncio.run(conv.answer_chat("which manager should I fire?", [], "chat"))
+
+    assert "as it is worded" in out["answer"]
+    assert "lowest 3 regions by total sales" in out["answer"]
+
+
+def test_a_real_answer_is_left_alone(monkeypatch):
+    from app.services import conversation_service as conv
+
+    async def generate_answer(**_kwargs):
+        return {"answer": "Hello! How can I help?", "provider": "groq", "model": "m"}
+
+    monkeypatch.setattr(conv, "generate_answer", generate_answer)
+
+    out = asyncio.run(conv.answer_chat("hi", [], "chat"))
+
+    assert out["answer"] == "Hello! How can I help?"

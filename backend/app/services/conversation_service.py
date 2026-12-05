@@ -13,12 +13,25 @@ from app.llm.service import generate_answer
 
 CHAT_SYSTEM_PROMPT = """
 You are K7X.AI, a helpful and friendly assistant.
-Answer clearly and accurately. Keep replies concise unless the user asks
-for detail. If you do not know something, say so instead of guessing.
+Answer clearly and accurately. Match the length of your answer to the
+question: a greeting or a short question gets one or two sentences, with no
+headings, bullet lists or follow-up offers unless asked. Give detail only when
+the user asks for it. If you do not know something, say so instead of guessing.
+Never reply with a bare refusal such as "I can't help with that". If you
+cannot or should not do something, say in one sentence WHY (for example: it
+needs data you do not have, it is a decision that needs human judgement, or it
+is outside what you can do) and offer the closest useful thing you can do.
 You can answer questions about documents the user has uploaded; when a
 question needs those documents, tell the user to ask it directly so the
 document can be searched.
 """
+
+# A refusal with no reason ("I'm sorry, but I can't help with that.")
+_BARE_REFUSAL = re.compile(
+    r"^(?:i['’]m sorry,?\s*(?:but\s*)?)?i\s*(?:can['’]?t|cannot|am unable to)\s+"
+    r"(?:help|assist)(?:\s+with\s+(?:that|this))?[.!]?$",
+    re.IGNORECASE,
+)
 
 HISTORY_SYSTEM_PROMPT = """
 You answer questions about the user's earlier conversation with K7X.AI.
@@ -170,8 +183,19 @@ async def answer_chat(
         messages=history or None,
     )
 
+    answer = str(llm["answer"]).strip()
+
+    if _BARE_REFUSAL.match(answer):
+        answer = (
+            "I can't answer that as it is worded. If it is about your "
+            "spreadsheet, ask for the figures themselves (for example "
+            "\"lowest 3 regions by total sales\") and I will calculate them. "
+            "Decisions about people need context beyond the numbers, so I "
+            "can only provide the data to support them."
+        )
+
     return base_response(
-        answer=str(llm["answer"]).strip(),
+        answer=answer,
         llm=llm,
         route=route,
         latency_ms=round((time.perf_counter() - start) * 1000),

@@ -42,7 +42,7 @@ TIME_GRAINS = {"day", "week", "month", "quarter", "year"}
 SPEC_KEYS = {
     "operation", "metrics", "group_by", "filters", "metric_filters",
     "derived_metrics", "sort_by", "descending", "limit", "columns",
-    "time_grain", "pivot_column",
+    "time_grain", "pivot_column", "assumption",
 }
 IGNORED_SPEC_KEYS = {"title", "explanation", "reasoning", "comment", "notes"}
 
@@ -632,6 +632,8 @@ def normalize_spec(df: pd.DataFrame, spec: Any) -> dict:
     elif spec.get("pivot_column"):
         raise CsvAnalysisError("pivot_column is only valid for a pivot.")
     normalized["pivot_column"] = pivot_column
+    assumption = str(spec.get("assumption") or "").strip()
+    normalized["assumption"] = assumption[:200] or None
 
     if time_grain:
         time_grain = str(time_grain).strip().lower()
@@ -861,6 +863,7 @@ def _result(
     total_rows: int,
     filtered_rows: int,
     label_cols: int = 0,
+    heading: str | None = None,
 ) -> dict:
     total = int(len(frame))
 
@@ -879,6 +882,7 @@ def _result(
     return {
         "operation": spec["operation"],
         "title": title,
+        "heading": heading or title.replace(_describe_filters(spec), "", 1),
         "columns": [str(c) for c in columns],
         "rows": rows,
         "row_count": total,
@@ -894,6 +898,27 @@ def _result(
             else None
         ),
     }
+
+
+FUNC_LABEL = {
+    "sum": "Total", "mean": "Average", "median": "Median", "min": "Minimum",
+    "max": "Maximum", "count": "Count of", "nunique": "Distinct",
+    "std": "Std. dev. of", "var": "Variance of",
+}
+
+
+def _heading(spec: dict, by: list[str], extra: str = "") -> str:
+    """Short human title; the filters are shown separately as chips."""
+
+    parts = [
+        f"{FUNC_LABEL.get(m['func'], m['func'])} "
+        f"{'rows' if m['column'] == '*' else m['column']}"
+        for m in spec["metrics"]
+    ] + [d["name"] for d in spec["derived_metrics"]]
+    text = " · ".join(parts) or "Result"
+    if by:
+        text += " by " + " and ".join(by)
+    return text + extra
 
 
 def _describe_filters(spec: dict) -> str:
@@ -1021,6 +1046,7 @@ def _pivot_result(
     result = _result(
         {**spec, "limit": settings.CSV_MAX_RESULT_ROWS + 1},
         list(flat.columns), flat, title, total_rows, filtered_rows, 0,
+        heading=_heading(spec, row_columns + [pivot_column]),
     )
     result["spec"] = spec
     result["pivot"] = {
@@ -1134,6 +1160,12 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
                 frame = frame.merge(values, on=group_by, how="left")
                 if metric["func"] in {"sum", "count", "nunique"}:
                     frame[name] = frame[name].fillna(0)
+                    # a left merge turns integer columns into floats
+                    if metric["func"] in {"count", "nunique"} or (
+                        metric["column"] != "*"
+                        and pd.api.types.is_integer_dtype(df[metric["column"]])
+                    ):
+                        frame[name] = frame[name].astype("int64")
             else:
                 frame[name] = _metric_value(
                     metric_data, metric, len(metric_data)
@@ -1191,6 +1223,7 @@ def run_query(df: pd.DataFrame, spec: Any) -> dict:
         return _result(
             spec, list(frame.columns), frame, title,
             total_rows, filtered_rows, label_cols,
+            heading=_heading(spec, group_by),
         )
 
     if operation == "top_n":

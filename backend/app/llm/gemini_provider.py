@@ -83,6 +83,7 @@ class GeminiProvider:
         system_prompt: str | None = None,
         messages: list[dict] | None = None,
         images: list[dict] | None = None,
+        max_tokens: int | None = None,
     ) -> dict:
 
         start = time.perf_counter()

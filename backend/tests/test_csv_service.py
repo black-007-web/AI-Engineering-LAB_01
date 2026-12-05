@@ -99,6 +99,7 @@ def run(question="total units by region"):
 
 
 def test_pandas_computes_and_llm_only_explains(monkeypatch):
+    monkeypatch.setattr(cs.ca.settings, "CSV_LLM_EXPLAIN", True)
     spec = {
         "operation": "aggregate",
         "group_by": ["region"],
@@ -168,6 +169,7 @@ def test_xlsx_upload_can_be_analyzed_with_the_same_pandas_flow(monkeypatch):
 
 
 def test_llm_outage_during_explanation_keeps_exact_numbers(monkeypatch):
+    monkeypatch.setattr(cs.ca.settings, "CSV_LLM_EXPLAIN", True)
     spec = {
         "operation": "aggregate",
         "metrics": [{"column": "units", "func": "sum"}],
@@ -196,7 +198,9 @@ def test_rejected_spec_gets_one_corrective_retry(monkeypatch):
     outcome = run("total units")
 
     assert outcome["result"]["rows"] == [[25]]
-    assert len(calls) == 3
+    # two planning calls; the answer text is built in code (no LLM call)
+    assert len(calls) == 2
+    assert outcome["explained_by_llm"] is False
 
 
 def test_two_invalid_specs_give_a_clear_error(monkeypatch):
@@ -239,3 +243,69 @@ def test_deterministic_summary_for_single_row():
     )
 
     assert "sum_units: 25" in cs.deterministic_summary(result)
+
+
+def test_planner_gets_a_large_output_budget_and_failure_is_explained(monkeypatch):
+    import asyncio
+    import pandas as pd
+    from app.services import csv_service as cs
+    from app.services.csv_analysis import CsvPlanningError
+
+    seen = []
+
+    async def generate_answer(*_args, **kwargs):
+        seen.append(kwargs.get("max_tokens"))
+        # a reply cut off mid-JSON, as when the token budget is too small
+        return {"answer": '{"operation": "aggregate", "metrics": [{"na',
+                "provider": "groq", "model": "fake", "finish_reason": "length"}
+
+    monkeypatch.setattr(cs, "generate_answer", generate_answer)
+    frame = pd.DataFrame({"a": [1, 2]})
+
+    try:
+        asyncio.run(cs.plan_query("q", {"rows": 2, "columns": [], "sample": []}, frame))
+        raise AssertionError("expected a planning error")
+    except CsvPlanningError as exc:
+        assert "split it into two smaller questions" in str(exc)
+
+    assert seen == [cs.ca.settings.CSV_PLANNER_MAX_TOKENS] * 2
+    assert cs.ca.settings.CSV_PLANNER_MAX_TOKENS >= 4096
+
+
+def _grouped(rows, **extra):
+    return {"operation": "aggregate", "columns": ["Product", "Type", "avg"],
+            "rows": rows, "row_count": len(rows), "truncated": False,
+            "total_rows": 1500, "filtered_rows": 311,
+            "spec": {"group_by": ["Product", "Type"], **extra}}
+
+
+def test_default_answer_is_one_short_takeaway_without_repeating_the_table():
+    result = _grouped([["Monitor", "Retail", 4028.984867],
+                       ["Printer", "Wholesale", 3937.646738],
+                       ["Tablet", "Wholesale", 2171.344977]])
+
+    text = cs.takeaway(result)
+
+    assert text == ("Highest: Monitor · Retail (4,028.98); "
+                    "lowest: Tablet · Wholesale (2,171.34).")
+    assert "Printer" not in text and len(text) < 120
+
+
+def test_takeaway_states_the_assumption_and_empty_results():
+    result = _grouped([["Ann", "x", 10], ["Bob", "x", 5]],
+                      assumption="performance = total Sales")
+    assert cs.takeaway(result).endswith("Assumed: performance = total Sales")
+
+    empty = {**_grouped([]), "filtered_rows": 0}
+    assert "No rows matched" in cs.takeaway(empty)
+
+
+def test_default_path_makes_no_explanation_llm_call(monkeypatch):
+    spec = {"operation": "aggregate", "group_by": ["region"],
+            "metrics": [{"column": "units", "func": "sum"}]}
+    calls = install(monkeypatch, [json.dumps(spec)])
+
+    outcome = run()
+
+    assert len(calls) == 1           # only the planner call: fewer tokens
+    assert outcome["answer"].startswith("Highest: North (15)")

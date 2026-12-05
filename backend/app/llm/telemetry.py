@@ -12,6 +12,7 @@ async def tracked_generate(
     system_prompt: str | None = None,
     messages: list[dict] | None = None,
     images: list[dict] | None = None,
+    max_tokens: int | None = None,
 ) -> dict:
 
     request_id = str(uuid.uuid4())
@@ -26,6 +27,9 @@ async def tracked_generate(
 
     if images:
         extra["images"] = images
+
+    if max_tokens:
+        extra["max_tokens"] = max_tokens
 
     try:
         result = await provider.generate(

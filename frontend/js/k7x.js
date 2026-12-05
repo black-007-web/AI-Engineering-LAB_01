@@ -104,7 +104,7 @@ const grow = () => { input.style.height = "auto"; input.style.height = Math.min(
 input.addEventListener("input", grow);
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
 $$("[data-suggest]").forEach((b) => b.addEventListener("click", () => { input.value = b.dataset.suggest; grow(); input.focus(); }));
-$("#chat-new").addEventListener("click", () => { conversationId = null; setAttached(null); log.replaceChildren(); follow = true; jump.hidden = true; empty.hidden = false; msg(err, "", ""); input.focus(); });
+$("#chat-new").addEventListener("click", () => { setConversation(null); setAttached(null); log.replaceChildren(); follow = true; jump.hidden = true; empty.hidden = false; msg(err, "", ""); input.focus(); });
 
 /* ---------- conversation memory + image/PDF attachment ---------- */
 let conversationId = null; // set by the backend on the first reply; every later message continues the same conversation
@@ -159,7 +159,7 @@ async function restoreConversation(id, closeDialog = true) {
   );
   const messages = Array.isArray(result?.messages) ? result.messages : [];
 
-  conversationId = id;
+  setConversation(id);
   log.replaceChildren();
   empty.hidden = messages.length > 0;
   let latestQuestion = "";
@@ -247,15 +247,87 @@ if (historyDialog && historyList) {
   });
 }
 
-async function restoreMostRecentConversation() {
+/* ---------- sidebar chat list + refresh prompt ---------- */
+const sideChats = $("#side-chats");
+const ACTIVE_KEY = "k7x-active-chat"; // survives a refresh of this tab only
+const activeStore = {
+  get() { try { return sessionStorage.getItem(ACTIVE_KEY); } catch { return null; } },
+  set(value) { try { value ? sessionStorage.setItem(ACTIVE_KEY, value) : sessionStorage.removeItem(ACTIVE_KEY); } catch { /* storage unavailable */ } },
+};
+function setConversation(id) {
+  conversationId = id || null;
+  activeStore.set(conversationId);
+  markActiveChat();
+}
+function markActiveChat() {
+  if (!sideChats) return;
+  $$(".side-chat", sideChats).forEach((li) => li.classList.toggle("active", li.dataset.id === conversationId));
+}
+function chatTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleDateString([], { day: "numeric", month: "short" });
+}
+function resetChatView() {
+  setConversation(null); setAttached(null); log.replaceChildren();
+  follow = true; jump.hidden = true; empty.hidden = false; msg(err, "", "");
+}
+async function loadSideChats() {
+  if (!sideChats || CUSTOMER) return;
   try {
-    const conversations = await loadConversationList();
-    if (conversations[0]?.id) {
-      await restoreConversation(conversations[0].id, false);
+    const result = await api("/api/v1/conversations", { track: false });
+    const chats = Array.isArray(result?.conversations) ? result.conversations : [];
+    sideChats.replaceChildren(...(chats.length
+      ? chats.slice(0, 20).map(sideChatItem)
+      : [h("li", { class: "side-empty" }, "Your chats will appear here.")]));
+    markActiveChat();
+  } catch { /* history is optional: the chat still works without it */ }
+}
+function sideChatItem(chat) {
+  const title = chat.title || "Conversation";
+  const open = h("button", { class: "side-chat-open", type: "button", title },
+    h("span", { class: "side-chat-title" }, title),
+    h("small", { class: "side-chat-time" }, chatTime(chat.updated_at)));
+  open.addEventListener("click", async () => {
+    try { await restoreConversation(chat.id, false); location.hash = "#/chat"; closeNav(); }
+    catch (error) { msg(err, "error", error.message); }
+  });
+  const del = h("button", { class: "side-chat-del", type: "button", "aria-label": "Delete chat: " + title, title: "Delete chat" }, "✕");
+  let armed = 0;
+  del.addEventListener("click", async () => {
+    if (!armed) { // first click asks, second click deletes
+      del.textContent = "Delete?"; del.classList.add("armed");
+      armed = setTimeout(() => { armed = 0; del.textContent = "✕"; del.classList.remove("armed"); }, 3000);
+      return;
     }
-  } catch (error) {
-    msg(err, "error", `Conversation history could not be restored: ${error.message}`);
-  }
+    clearTimeout(armed); del.disabled = true;
+    try {
+      await api("/api/v1/conversations/" + encodeURIComponent(chat.id), { method: "DELETE", track: false });
+      if (chat.id === conversationId) resetChatView();
+      await loadSideChats();
+    } catch (error) { del.disabled = false; msg(err, "error", error.message); }
+  });
+  return h("li", { class: "side-chat", "data-id": chat.id }, open, del);
+}
+
+/* after a refresh: offer a new chat (the old one stays in the sidebar) */
+async function startupChat() {
+  loadSideChats();
+  const id = activeStore.get();
+  const dialog = $("#refresh-dialog");
+  if (!id || !dialog || typeof dialog.showModal !== "function") return setConversation(null);
+  let choice = "continue"; // closing the box any other way keeps the chat
+  const done = (value) => { choice = value; dialog.close(); };
+  $("#refresh-new").onclick = () => done("new");
+  $("#refresh-continue").onclick = () => done("continue");
+  dialog.addEventListener("close", async () => {
+    if (choice === "new") return resetChatView();
+    try { await restoreConversation(id, false); }
+    catch (error) { setConversation(null); msg(err, "error", `That chat could not be reopened: ${error.message}`); }
+  }, { once: true });
+  dialog.showModal();
 }
 
 /* K7X chat shows a plain answer: no [s1]/[1] markers and no trailing References/Sources block (the dashboard keeps them) */
@@ -314,7 +386,8 @@ form.addEventListener("submit", async (e) => {
       ? postForm("/api/v1/analysis/image", { question: typed, conversation_id: conversationId }, file)
       : api("/rag/ask", { method: "POST", json: run.payload }));
     noteTokens(run.data);
-    if (run.data?.conversation_id) conversationId = run.data.conversation_id;
+    if (run.data?.conversation_id) setConversation(run.data.conversation_id);
+    loadSideChats();
   }
   catch (x) { run.error = x; }
   run.ms = Math.round(performance.now() - t0); typing.remove();
@@ -334,5 +407,5 @@ initSaved();
 route();
 getToken().then((t) => {
   if (!t) return toLogin();
-  return restoreMostRecentConversation();
+  return startupChat();
 }).catch(() => toLogin());

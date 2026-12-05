@@ -105,3 +105,21 @@ def test_image_takes_priority_over_csv_and_history():
         has_csv=True,
     )
     assert decision.route == ROUTE_VISION
+
+
+@pytest.mark.parametrize("question", [
+    "top poor performance of 3 salesperson to give a concern",
+    "which region manager should i fire? list me 3",
+    "who are the weakest products",
+    "best performing branch",
+])
+def test_vague_performance_questions_run_on_the_spreadsheet(question):
+    decision = classify_request(question, has_csv=True)
+    assert decision.route == "csv"
+
+
+def test_performance_words_without_a_spreadsheet_stay_chat():
+    assert classify_request("best way to learn python",
+                            has_csv=True).route != "csv"
+    assert classify_request("which region manager should i fire",
+                            has_csv=False).route == "chat"

@@ -62,6 +62,14 @@ class Settings(BaseSettings):
     CONVERSATION_HISTORY_LIMIT: int = 12
 
     # CSV intelligence
+    # Output budget for the analysis planner. Reasoning models spend part of
+    # it on thinking, and a multi-metric plan is long JSON, so the general
+    # chat limit would cut plans off.
+    CSV_PLANNER_MAX_TOKENS: int = Field(default=4096, ge=512, le=16000)
+    # Spreadsheet answers are the exact table plus a one-line takeaway built
+    # in code (no extra LLM call, no repeated numbers). Set true to have the
+    # LLM write a longer explanation instead.
+    CSV_LLM_EXPLAIN: bool = False
     CSV_MAX_ROWS: int = Field(default=200_000, ge=1, le=1_000_000)
     CSV_MAX_RESULT_ROWS: int = Field(default=1_000, ge=1, le=10_000)
     CSV_MAX_FILTERS: int = Field(default=12, ge=1, le=64)

@@ -482,7 +482,7 @@ h2{font-weight:500;letter-spacing:-.03em}
 .history-item .history-open{flex:1;justify-content:flex-start;text-align:left}
 
 /* pivot tables: totals row and column stand out; numbers align right */
-.tbl td.num,.tbl th:not(:first-child){text-align:right}
+.tbl td.num,.tbl th.num{text-align:right}
 .tbl tr.total-row td{font-weight:600;border-top:2px solid var(--border);background:var(--card-hover)}
 .tbl td[data-col="Total"]{font-weight:600}
 
@@ -511,3 +511,18 @@ h2{font-weight:500;letter-spacing:-.03em}
 .tbl.res td.pv-cell{background:color-mix(in srgb,#7c9cff calc(var(--heat) * 42%),transparent)}
 .tbl.res tr.total-row td.lead{background:var(--card-hover)}
 @media (max-width:640px){.tbl.res{padding:12px}.res-tile-n{font-size:1.3rem}}
+
+/* sidebar chat list under "Chat" */
+.side-chats{list-style:none;margin:4px 0 0;padding:0 0 0 6px;display:flex;flex-direction:column;gap:2px;max-height:34vh;overflow:auto}
+.side-chat{display:flex;align-items:center;gap:2px;border-radius:8px}
+.side-chat:hover,.side-chat.active{background:var(--sidebar-accent)}
+.side-chat-open{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;cursor:pointer;padding:6px 8px;font:inherit}
+.side-chat-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.82rem;line-height:1.3}
+.side-chat-time{display:block;color:var(--sidebar-muted);font-size:.7rem;margin-top:2px}
+.side-chat-del{background:none;border:0;color:var(--sidebar-muted);cursor:pointer;padding:6px 8px;border-radius:6px;font-size:.78rem;opacity:0}
+.side-chat:hover .side-chat-del,.side-chat-del:focus-visible,.side-chat-del.armed{opacity:1}
+.side-chat-del.armed{color:#ff6b6b;font-weight:600}
+.side-empty{color:var(--sidebar-muted);font-size:.78rem;padding:6px 8px}
+@media (hover:none){.side-chat-del{opacity:1}}
+.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.chart-toggle{margin-top:10px}.chart-holder{margin-top:10px}

@@ -67,7 +67,8 @@
       <span class="env-badge">Assistant</span>
     </div>
     <nav class="side-nav" aria-label="Main">
-      <div><p class="nav-label">Assistant</p><a href="#/chat" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span></a></div>
+      <div><p class="nav-label">Assistant</p><a href="#/chat" data-view="chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span></a>
+        <ul id="side-chats" class="side-chats" aria-label="Your chats"></ul></div>
       <div data-team><p class="nav-label">Analytics</p>
         <a href="#/dashboard" data-view="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Dashboard</span></a>
         <a href="#/usage" data-view="usage"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span>Usage</span></a>
@@ -179,6 +180,11 @@
   <div id="saved-view" class="saved-view"></div>
 </dialog>
 
+<dialog id="refresh-dialog" class="saved-dialog" aria-labelledby="refresh-title">
+  <div class="saved-head"><h3 id="refresh-title">Start a new chat?</h3></div>
+  <p class="sub">The page was refreshed. Start a new chat now, or continue where you left off. Your current chat stays saved in the sidebar either way.</p>
+  <div class="dialog-actions"><button id="refresh-continue" class="btn ghost" type="button">Continue this chat</button><button id="refresh-new" class="btn" type="button">Start new chat</button></div>
+</dialog>
 <dialog id="conversations-dialog" class="saved-dialog" aria-labelledby="conversations-title">
   <div class="saved-head"><h3 id="conversations-title">Conversation history</h3><button id="conversations-close" class="icon-btn" type="button" aria-label="Close">&times;</button></div>
   <p id="conversations-msg" class="msg" hidden></p>

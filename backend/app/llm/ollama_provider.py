@@ -17,6 +17,7 @@ class OllamaProvider:
         system_prompt: str | None = None,
         messages: list[dict] | None = None,
         images: list[dict] | None = None,
+        max_tokens: int | None = None,
     ) -> dict:
 
         if images:

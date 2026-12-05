@@ -39,6 +39,7 @@ class GroqProvider:
         system_prompt: str | None = None,
         messages: list[dict] | None = None,
         images: list[dict] | None = None,
+        max_tokens: int | None = None,
     ) -> dict:
 
         if images:
@@ -56,7 +57,7 @@ class GroqProvider:
         request = {
             "model": self.model,
             "messages": chat_messages,
-            "max_completion_tokens": settings.LLM_MAX_COMPLETION_TOKENS,
+            "max_completion_tokens": max_tokens or settings.LLM_MAX_COMPLETION_TOKENS,
             "stream": False,
         }
 

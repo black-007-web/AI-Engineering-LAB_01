@@ -153,3 +153,39 @@ def test_date_range_and_conditional_metric_together(df):
     assert got["North"] == [120, 100]
     assert got["South"] == [410, 110]
     assert "East" not in got
+
+
+def test_multi_branch_question_with_year_range_in_filter_and_counts():
+    frame = ca.load_csv(
+        b"Order ID,Order Date,Region,Customer Type,Payment Method,Returned,Quantity,Sales\n"
+        b"1,2024-03-01,North,Retail,Online,No,2,100\n"
+        b"2,2024-05-01,North,Retail,Credit Card,Yes,1,50\n"
+        b"3,2025-02-01,South,Corporate,Online,No,3,300\n"
+        b"4,2023-02-01,South,Corporate,Online,No,3,999\n"
+        b"5,2025-06-01,North,Retail,Cash,No,1,10\n"
+    )
+    not_returned = [{"column": "Returned", "op": "==", "value": "No"}]
+    result = ca.run_query(frame, {
+        "operation": "aggregate", "group_by": ["Region", "Customer Type"],
+        "filters": [
+            {"column": "Order Date", "op": "between", "value": ["2024", "2025"]},
+            {"column": "Payment Method", "op": "in", "value": ["Online", "Credit Card"]},
+        ],
+        "metrics": [
+            {"name": "sales", "column": "Sales", "func": "sum"},
+            {"name": "qty", "column": "Quantity", "func": "sum"},
+            {"name": "orders", "column": "Order ID", "func": "nunique"},
+            {"name": "returned_orders", "column": "Order ID", "func": "nunique"},
+        ],
+        "metric_filters": {
+            "sales": not_returned, "qty": not_returned, "orders": not_returned,
+            "returned_orders": [{"column": "Returned", "op": "==", "value": "Yes"}],
+        },
+        "derived_metrics": [{"name": "aov", "expression":
+            {"operator": "/", "left": "sales", "right": "orders"}}],
+    })
+    got = {tuple(r[:2]): r[2:] for r in result["rows"]}
+    assert got[("North", "Retail")] == [100, 2, 1, 1, 100.0]
+    assert got[("South", "Corporate")] == [300, 3, 1, 0, 300.0]
+    # counts stay whole numbers (not 0.0) even for groups with no matches
+    assert isinstance(got[("South", "Corporate")][3], int)

@@ -60,7 +60,8 @@ Return ONLY a JSON object, no prose, with these keys:
   "limit":     <integer>,
   "columns":   ["<column>", ...],
   "time_grain": "day|week|month|quarter|year",
-  "pivot_column": "<column whose values become table columns>"
+  "pivot_column": "<column whose values become table columns>",
+  "assumption": "<one short sentence, only when you had to pick a measure>"
 }
 Only include keys the operation needs.
 
@@ -95,6 +96,15 @@ Operation guide:
   A "pivot", "cross-tab" or "matrix" request is always a pivot.
 - Use plain "aggregate" with group_by for one dimension, or three or more
   dimensions that are not a matrix.
+- Vague "performance" questions ("worst 3 salespeople", "best region",
+  "who is underperforming", "which manager should I fire/promote"): do NOT
+  refuse and do NOT ask for clarification. Rank the people/regions/products
+  by the dataset's main revenue column (sum of Sales, Revenue, Amount or
+  TotalPrice), ascending for poor/worst/lowest/underperforming/fire, descending
+  for best/top. Use aggregate with group_by, sort_by the metric, limit N, and
+  put one short sentence in "assumption" such as
+  "performance = total Sales; people decisions need more context than sales".
+  Add "assumption" whenever you had to choose a measure, column or period.
 - Any option not listed above (HAVING, rolling windows, ranks, percent
   of total) is unsupported: return {"unsupported": "<reason>"}; never add
   unlisted keys.
@@ -247,6 +257,7 @@ async def plan_query(question: str, profile: dict, frame) -> dict:
         llm = await generate_answer(
             prompt=_planner_prompt(question, profile, error),
             system_prompt=PLANNER_SYSTEM_PROMPT,
+            max_tokens=ca.settings.CSV_PLANNER_MAX_TOKENS,
         )
 
         try:
@@ -268,10 +279,17 @@ async def plan_query(question: str, profile: dict, frame) -> dict:
 
         except CsvAnalysisError as exc:
             error = str(exc)
+            logger.warning(
+                "CSV plan rejected (attempt %s, finish_reason=%s): %s",
+                _attempt + 1, llm.get("finish_reason"), error,
+            )
 
     raise CsvPlanningError(
         "I couldn't turn that question into a calculation I can run "
-        "exactly. Try naming the columns you want to use."
+        "exactly"
+        + (f" ({error})" if error else "")
+        + ". Try naming the columns you want to use, or split it into "
+        "two smaller questions."
     )
 
 
@@ -294,7 +312,87 @@ def deterministic_summary(result: dict) -> str:
     return f"{head} See the table below for the exact values."
 
 
+def _fmt(value) -> str:
+    if isinstance(value, bool) or value is None:
+        return "–" if value is None else str(value)
+    if isinstance(value, int):
+        return f"{value:,}"
+    if isinstance(value, float):
+        if value.is_integer() and abs(value) >= 1000:
+            return f"{int(value):,}"
+        return f"{value:,.2f}" if abs(value) >= 100 else f"{value:,.4g}"
+    return str(value)
+
+
+def takeaway(result: dict) -> str:
+    """
+    One short sentence for the answer bubble. The structured card already
+    holds every number, so this only says what matters: no values repeated
+    from the table, no LLM call.
+    """
+
+    rows, columns = result["rows"], result["columns"]
+    spec = result.get("spec") or {}
+    assumed = spec.get("assumption")
+    tail = f" Assumed: {assumed}" if assumed else ""
+
+    if result.get("filtered_rows") == 0:
+        return (
+            f"No rows matched the filters (0 of {result['total_rows']:,} rows). "
+            "Check the spelling of the values or widen the filters." + tail
+        )
+
+    if not rows:
+        return "The calculation returned no rows." + tail
+
+    if result.get("operation") == "pivot":
+        pivot = result.get("pivot") or {}
+        if pivot.get("totals") and len(columns) > 1:
+            return (
+                f"Cross-tab of {len(rows) - 1} row groups; the Total row and "
+                "column are included." + tail
+            )
+        return f"Cross-tab of {len(rows)} row groups." + tail
+
+    label_cols = spec.get("group_by") or []
+    if result.get("operation") in {"describe", "correlation"}:
+        return f"{len(rows)} numeric columns summarised." + tail
+
+    if len(rows) == 1:
+        return ", ".join(
+            f"{name}: {_fmt(value)}" for name, value in zip(columns, rows[0])
+        ) + "." + tail
+
+    n_labels = len(label_cols) or (1 if result.get("operation") in
+                                   {"value_counts"} else 0)
+    value_index = next(
+        (i for i in range(n_labels, len(columns))
+         if isinstance(rows[0][i], (int, float))),
+        None,
+    )
+    if value_index is None or n_labels == 0:
+        return f"{result.get('row_count', len(rows)):,} rows returned." + tail
+
+    ranked = sorted(
+        (r for r in rows if isinstance(r[value_index], (int, float))),
+        key=lambda r: r[value_index],
+    )
+    label = lambda r: " · ".join(str(v) for v in r[:n_labels])
+    if len(ranked) < 2:
+        return f"{label(ranked[0])}: {_fmt(ranked[0][value_index])}." + tail
+    text = (
+        f"Highest: {label(ranked[-1])} ({_fmt(ranked[-1][value_index])}); "
+        f"lowest: {label(ranked[0])} ({_fmt(ranked[0][value_index])})."
+    )
+    if result.get("truncated"):
+        text += f" Showing {len(rows):,} of {result['row_count']:,} rows."
+    return text + tail
+
+
 async def explain_result(question: str, result: dict) -> tuple[str, dict | None]:
+    if not ca.settings.CSV_LLM_EXPLAIN:
+        return takeaway(result), None
+
     prompt = f"""USER QUESTION:
 {question}
 
